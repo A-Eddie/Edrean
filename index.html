@@ -948,6 +948,13 @@
       letter-spacing: .14em;
     }
     .hero-left { max-width: 760px; }
+    .time-greeting {
+      margin-bottom: 1.1rem;
+      color: var(--accent-strong);
+      font: 600 .72rem/1 var(--font-mono);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
     .hero-chip { margin-bottom: 1.5rem; }
     .hero-name {
       font-size: clamp(4rem, 10vw, 9.5rem);
@@ -1101,7 +1108,7 @@
 <section id="home">
   <div class="hero-bg-grid"></div>
   <div class="hero-left">
-    <div class="hero-chip"><span class="dot" aria-hidden="true"></span>Nairobi, Kenya · 2026</div>
+    <p class="time-greeting" id="timeGreeting" aria-live="polite">Welcome.</p>
     <h1 class="hero-name">
       Edrean<br>
       <span class="line2">Ochieng.</span>
@@ -1427,6 +1434,19 @@
 </footer>
 
 <script>
+  // ── Time-based welcome ──
+  const timeGreeting = document.getElementById('timeGreeting');
+  const hour = new Date().getHours();
+  const greeting = hour >= 5 && hour < 12
+    ? 'Good morning.'
+    : hour >= 12 && hour < 18
+      ? 'Good afternoon.'
+      : hour >= 18 && hour < 22
+        ? 'Good evening.'
+        : 'Good night.';
+
+  if (timeGreeting) timeGreeting.textContent = greeting;
+
   // ── Color theme toggle ──
   const themeToggle = document.getElementById('themeToggle');
   const savedTheme = localStorage.getItem('theme');
