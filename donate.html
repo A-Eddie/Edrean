@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Support Edrean Ochieng's work with M-Pesa." />
+  <title>Support my work — Edrean Ochieng</title>
+  <link rel="preconnect" href="https://www.anthropic.com" crossorigin />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    @font-face {
+      font-family: "Anthropic Sans";
+      src: url("https://www.anthropic.com/_next/static/media/AnthropicSans_Roman_Web-s.p.1e3n6bt4oqimz.woff2") format("woff2");
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Anthropic Serif";
+      src: url("https://www.anthropic.com/_next/static/media/AnthropicSerif_Roman_Web-s.p.0twp0vwi-lncj.woff2") format("woff2");
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Anthropic Mono";
+      src: url("https://www.anthropic.com/_next/static/media/AnthropicMono_Roman_Web-s.p.16xhthj2n-pap.woff2") format("woff2");
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --font-sans: "Anthropic Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --font-serif: "Anthropic Serif", Georgia, "Times New Roman", serif;
+      --font-mono: "Anthropic Mono", "SFMono-Regular", Consolas, monospace;
+      --ink: #171513;
+      --muted: #625a54;
+      --paper: #f5f1ee;
+      --accent: #8b3d2a;
+      --line: rgba(23, 21, 19, .14);
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 18%, rgba(214, 92, 66, .12), transparent 34%),
+        radial-gradient(circle at 88% 24%, rgba(59, 91, 219, .08), transparent 38%),
+        linear-gradient(180deg, #f8f5f2, var(--paper));
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: min(calc(100% - 2rem), 1180px);
+      min-height: 58px;
+      margin: 1rem auto 0;
+      padding: .5rem .65rem .5rem 1rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(248, 245, 242, .82);
+      box-shadow: 0 12px 30px rgba(18, 18, 18, .07);
+      backdrop-filter: blur(12px);
+    }
+    .brand { display: inline-flex; align-items: center; text-decoration: none; }
+    .brand img { display: block; width: auto; height: 36px; }
+    .topbar-links { display: flex; align-items: center; gap: .35rem; font-size: .82rem; }
+    .topbar-links a,
+    .topbar-links span { padding: .55rem .9rem; border-radius: 999px; text-decoration: none; }
+    .topbar-links a { color: var(--muted); transition: background .2s ease, color .2s ease; }
+    .topbar-links a:hover,
+    .topbar-links a:focus-visible { color: var(--ink); background: rgba(18, 18, 18, .06); }
+    .topbar-links span { border: 1px solid var(--accent); color: var(--accent); }
+
+    main {
+      display: grid;
+      min-height: calc(100vh - 92px);
+      place-items: center;
+      padding: clamp(3rem, 8vw, 7rem) 1.5rem;
+    }
+    .donation-content { width: min(100%, 760px); padding: 2rem 0; }
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      margin: 0 0 1.2rem;
+      color: var(--accent);
+      font: 600 .68rem/1.4 var(--font-mono);
+      letter-spacing: .15em;
+      text-transform: uppercase;
+    }
+    .eyebrow::after { width: 3.5rem; height: 1px; background: currentColor; content: ""; opacity: .5; }
+    h1 {
+      max-width: 12ch;
+      margin: 0;
+      font: 500 clamp(3rem, 8vw, 6.5rem)/.98 var(--font-serif);
+      letter-spacing: -.065em;
+    }
+    .intro {
+      max-width: 55ch;
+      margin: 1.5rem 0 2rem;
+      color: var(--muted);
+      font-size: clamp(1.05rem, 2vw, 1.2rem);
+    }
+    form {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      max-width: 600px;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--line);
+    }
+    .field { display: grid; gap: .45rem; }
+    .field label { font-size: .82rem; font-weight: 600; }
+    .field input {
+      width: 100%;
+      min-height: 48px;
+      padding: .75rem .85rem;
+      border: 1px solid rgba(23, 21, 19, .2);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .62);
+      color: var(--ink);
+      font: inherit;
+    }
+    .field input:focus-visible { outline: 3px solid rgba(59, 91, 219, .4); outline-offset: 2px; }
+    .field small { color: var(--muted); font-size: .75rem; }
+    .submit-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .75rem;
+      min-height: 48px;
+      align-self: end;
+      padding: .8rem 1.2rem;
+      border: 1px solid var(--ink);
+      border-radius: 999px;
+      background: var(--ink);
+      color: white;
+      font: 600 .9rem var(--font-sans);
+      cursor: pointer;
+      transition: transform .2s ease, background .2s ease;
+    }
+    .submit-button:hover:not(:disabled),
+    .submit-button:focus-visible { transform: translateY(-2px); background: var(--accent); }
+    .submit-button:disabled { cursor: wait; opacity: .65; }
+    .form-status {
+      min-height: 1.5em;
+      margin: 1rem 0 0;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+    .form-status[data-state="success"] { color: #1f7a60; }
+    .form-status[data-state="error"] { color: #a12920; }
+    .notice { margin: 1.25rem 0 0; color: var(--muted); font-size: .78rem; }
+    :focus-visible { outline-offset: 3px; }
+
+    @media (max-width: 560px) {
+      .topbar { width: calc(100% - 1.25rem); margin-top: .65rem; }
+      .brand img { height: 32px; }
+      .topbar-links { gap: 0; font-size: .76rem; }
+      .topbar-links a,
+      .topbar-links span { padding: .5rem .7rem; }
+      main { min-height: calc(100svh - 74px); }
+      form { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: .01ms !important; }
+    }
+  </style>
+  <script src="donate.js" defer></script>
+</head>
+<body>
+  <nav class="topbar" aria-label="Main navigation">
+    <a class="brand" href="index.html" aria-label="Edrean Ochieng — portfolio home">
+      <img src="images/Edrean.o logo.png" alt="Edrean Ochieng" />
+    </a>
+    <div class="topbar-links">
+      <a href="index.html">Portfolio</a>
+      <span aria-current="page">Donate</span>
+    </div>
+  </nav>
+
+  <main>
+    <section class="donation-content" aria-labelledby="donation-title">
+      <p class="eyebrow">Support</p>
+      <h1 id="donation-title">Support my work.</h1>
+      <p class="intro">Choose an amount and enter your M-Pesa number. Safaricom will send a payment prompt to your phone.</p>
+      <form id="donationForm">
+        <div class="field">
+          <label for="amount">Amount (KSh)</label>
+          <input id="amount" name="amount" type="number" min="1" max="250000" step="1" required inputmode="numeric" />
+          <small>Enter a whole amount from KSh 1 to KSh 250,000.</small>
+        </div>
+        <div class="field">
+          <label for="phoneNumber">M-Pesa phone number</label>
+          <input id="phoneNumber" name="phoneNumber" type="tel" autocomplete="tel" placeholder="0712 345 678" required />
+          <small>Use a Kenyan number beginning with 07, 01, or +254.</small>
+        </div>
+        <button class="submit-button" id="submitDonation" type="submit">
+          <span id="submitLabel">Send payment prompt</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </form>
+      <p class="form-status" id="donationStatus" role="status" aria-live="polite"></p>
+      <p class="notice">A payment prompt is not a receipt. Complete the request on your phone and wait for M-Pesa's confirmation message.</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -15,7 +15,7 @@ A Node.js/Express backend service for handling contact form submissions with ema
 
 ## Prerequisites
 
-- Node.js 16+ 
+- Node.js 18+
 - npm or yarn
 - Email provider account (Gmail, SendGrid, or SMTP service)
 
@@ -134,6 +134,34 @@ Health check for the entire backend service.
 }
 ```
 
+### POST /api/donations/stk-push
+
+Starts a Safaricom M-Pesa STK Push for a whole-number amount in KSh and a Kenyan phone number.
+
+**Request Body:**
+```json
+{
+  "amount": 500,
+  "phoneNumber": "0712345678"
+}
+```
+
+The API responds with `202` when Safaricom accepts the prompt request. This means the prompt was sent, not that the donation was paid. The donor must complete the request on their phone and wait for M-Pesa's confirmation.
+
+### POST /api/donations/callback
+
+Callback URL for Daraja STK Push results. Set `MPESA_CALLBACK_URL` to this endpoint on a publicly reachable HTTPS backend. The current callback handler validates and acknowledges Daraja's callback, but does not persist a transaction ledger or provide a payment-status lookup. Do not treat a browser response or callback acknowledgement as proof of payment.
+
+## M-Pesa Daraja Setup
+
+1. Create a Daraja app and obtain its Consumer Key and Consumer Secret from the [Safaricom Daraja developer portal](https://developer.safaricom.co.ke/).
+2. Copy `.env.example` to `.env`. Add the credentials, shortcode, passkey, and a public HTTPS callback URL. Keep real credentials in `.env` or your hosting provider's secret store; never commit them.
+3. Keep `MPESA_ENV=sandbox` while testing. Use `MPESA_ENV=production` only after Safaricom has enabled your production shortcode and credentials.
+4. Choose `MPESA_TRANSACTION_TYPE=CustomerPayBillOnline` for a PayBill shortcode or `CustomerBuyGoodsOnline` for a Till. For a Till, set `MPESA_PARTY_B` to the Till number and `MPESA_SHORTCODE` to the business shortcode Safaricom specifies for STK Push.
+5. Set `FRONTEND_URL` to the exact frontend origins allowed to call the API, comma-separated if needed. For GitHub Pages, the origin is `https://a-eddie.github.io` (the repository path is not part of the origin).
+
+The site uses the STK Push API documented in the [Safaricom Daraja API reference](https://developer.safaricom.co.ke/apis/MpesaExpressSimulate). This integration initiates prompts, but transaction persistence, reconciliation, and verified payment-status reporting still need to be added before using the callback as a donation ledger.
+
 ## Frontend Integration
 
 Update your HTML form to POST to the backend:
@@ -179,13 +207,21 @@ fetch('http://localhost:5000/api/contact', {
 |----------|-------------|---------|
 | `PORT` | Backend server port | `5000` |
 | `NODE_ENV` | Environment mode | `development` or `production` |
-| `FRONTEND_URL` | CORS-allowed frontend URL | `http://localhost:3000` |
+| `FRONTEND_URL` | Comma-separated CORS-allowed frontend origins | `http://localhost:5143,https://a-eddie.github.io` |
 | `EMAIL_PROVIDER` | Email service provider | `gmail`, `sendgrid`, `smtp` |
 | `GMAIL_USER` | Gmail account email | `your-email@gmail.com` |
 | `GMAIL_APP_PASSWORD` | Gmail app-specific password | `xxxx xxxx xxxx xxxx` |
 | `SENDGRID_API_KEY` | SendGrid API key | `SG.xxxxxxxxxxxxx` |
 | `EMAIL_FROM` | Sender email address | `noreply@edrean.dev` |
 | `EMAIL_TO` | Recipient email address | `edreanochieng@gmail.com` |
+| `MPESA_ENV` | Daraja environment | `sandbox` or `production` |
+| `MPESA_CONSUMER_KEY` | Daraja application consumer key | Set privately |
+| `MPESA_CONSUMER_SECRET` | Daraja application consumer secret | Set privately |
+| `MPESA_SHORTCODE` | PayBill code or Safaricom-provided business shortcode | Set privately |
+| `MPESA_PASSKEY` | STK Push passkey | Set privately |
+| `MPESA_PARTY_B` | Optional Till number; defaults to `MPESA_SHORTCODE` | Set privately |
+| `MPESA_TRANSACTION_TYPE` | PayBill or Till transaction type | `CustomerPayBillOnline` |
+| `MPESA_CALLBACK_URL` | Public HTTPS URL for the STK callback endpoint | `/api/donations/callback` |
 
 ## Validation Rules
 

@@ -4,15 +4,51 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Edrean Ochieng — Engineer & Developer</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://www.anthropic.com" crossorigin>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+    @font-face {
+      font-family: "Anthropic Sans";
+      src: url("https://www.anthropic.com/_next/static/media/AnthropicSans_Roman_Web-s.p.1e3n6bt4oqimz.woff2") format("woff2");
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Anthropic Sans";
+      src: url("https://www.anthropic.com/_next/static/media/AnthropicSans_Italic_Web-s.p.212cqpul8-axk.woff2") format("woff2");
+      font-style: italic;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Anthropic Serif";
+      src: url("https://www.anthropic.com/_next/static/media/AnthropicSerif_Roman_Web-s.p.0twp0vwi-lncj.woff2") format("woff2");
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Anthropic Serif";
+      src: url("https://www.anthropic.com/_next/static/media/AnthropicSerif_Italic_Web-s.p.1fjksu1uimpf3.woff2") format("woff2");
+      font-style: italic;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Anthropic Mono";
+      src: url("https://www.anthropic.com/_next/static/media/AnthropicMono_Roman_Web-s.p.16xhthj2n-pap.woff2") format("woff2");
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Anthropic Mono";
+      src: url("https://www.anthropic.com/_next/static/media/AnthropicMono_Italic_Web-s.p.0x1wr-4z1xgw3.woff2") format("woff2");
+      font-style: italic;
+      font-display: swap;
+    }
+
     :root {
-      --font-sans: "Inter", "Soehne", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-      --font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      --font-sans: "Anthropic Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --font-serif: "Anthropic Serif", Georgia, "Times New Roman", serif;
+      --font-mono: "Anthropic Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
       --ink: #121212;
       --paper: #f5f1ee;
       --muted: #5d5651;
@@ -251,12 +287,66 @@
     }
 
     h2 {
-      font-family: var(--font-sans);
+      font-family: var(--font-serif);
       font-size: clamp(2rem, 4.5vw, 3rem);
       font-weight: 800;
       line-height: 1.1;
       letter-spacing: -0.05em;
       margin-bottom: 2rem;
+    }
+    .papers-note {
+      color: var(--muted);
+      font-size: 1.08rem;
+      margin-bottom: 2rem;
+    }
+    .papers-list {
+      list-style: none;
+    }
+    .paper-entry {
+      padding: 1.5rem 0;
+      border-top: 1px solid var(--line);
+    }
+    .paper-meta,
+    .paper-authors {
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+    .paper-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .paper-meta[hidden],
+    .paper-abstract[hidden],
+    .paper-links[hidden] {
+      display: none;
+    }
+    .paper-title {
+      margin: 0.5rem 0;
+      font-family: var(--font-serif);
+      font-size: clamp(1.3rem, 2.5vw, 1.8rem);
+      line-height: 1.25;
+    }
+    .paper-abstract {
+      max-width: 70ch;
+      margin-top: 0.75rem;
+      color: var(--muted);
+    }
+    .paper-link {
+      display: inline-block;
+      margin-top: 0.75rem;
+      color: var(--accent-strong);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      text-underline-offset: 0.2em;
+    }
+    .paper-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      list-style: none;
+      margin-top: 0.75rem;
     }
 
     /* ── HERO ── */
@@ -306,7 +396,7 @@
     }
 
     .hero-name {
-      font-family: var(--font-sans);
+      font-family: var(--font-serif);
       font-size: clamp(3.5rem, 7vw, 6.3rem);
       font-weight: 800;
       line-height: 0.92;
@@ -923,6 +1013,13 @@
     }
     .nav-links a::after { display: none; }
     .nav-links a:hover { color: var(--ink); background: rgba(18,18,18,.06); }
+    .nav-links a[href="donate.html"] {
+      border: 1px solid var(--accent);
+      color: var(--accent-strong);
+    }
+    .nav-links a[href="donate.html"]:hover {
+      background: rgba(183, 93, 59, .08);
+    }
 
     section {
       width: min(100%, 1280px);
@@ -1085,6 +1182,8 @@
   <ul class="nav-links">
     <li><a href="#about">About</a></li>
     <li><a href="#skills">Skills</a></li>
+    <li><a href="#papers">Papers</a></li>
+    <li><a href="donate.html">Donate</a></li>
     <li><a href="#contact">Contact</a></li>
   </ul>
   <button class="theme-toggle" id="themeToggle" type="button" aria-label="Enable dark mode" aria-pressed="false" title="Toggle dark mode">
@@ -1101,6 +1200,8 @@
 <div class="mobile-menu" id="mobileMenu" role="navigation" aria-label="Mobile menu" hidden>
   <a href="#about" class="mm-link">About</a>
   <a href="#skills" class="mm-link">Skills</a>
+  <a href="#papers" class="mm-link">Papers</a>
+  <a href="donate.html" class="mm-link">Donate</a>
   <a href="#contact" class="mm-link">Contact</a>
 </div>
 
@@ -1334,6 +1435,30 @@
   </div>
 </section>
 
+<!-- PAPERS -->
+<section id="papers">
+  <div class="section-label">Papers</div>
+  <h2>Research &amp; publications.</h2>
+  <p class="papers-note" id="papersStatus" role="status" aria-live="polite">Loading papers...</p>
+  <!-- Add paper records to papers.json; each entry follows this template. -->
+  <ol class="papers-list" id="papersList" aria-label="Research papers"></ol>
+  <template id="paperEntryTemplate">
+    <li class="paper-entry">
+      <article>
+        <p class="paper-meta">
+          <span class="paper-year"></span>
+          <span class="paper-meta-separator" aria-hidden="true">·</span>
+          <span class="paper-venue"></span>
+        </p>
+        <h3 class="paper-title"></h3>
+        <p class="paper-authors"></p>
+        <p class="paper-abstract"></p>
+        <ul class="paper-links"></ul>
+      </article>
+    </li>
+  </template>
+</section>
+
 <!-- CONTACT -->
 <section id="contact">
   <div class="contact-left reveal">
@@ -1343,15 +1468,6 @@
       Open to collaborations, freelance projects, and full-time engineering roles. Whether it's a startup idea, a technical challenge, or just a conversation about tech in Kenya — reach out.
     </p>
     
-    <div class="contact-item">
-      <a href="https://wa.me/254741346297" target="_blank" rel="noopener noreferrer" class="ci-icon" aria-label="WhatsApp">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20.5 11.5a8.5 8.5 0 0 1-12.7 7.4L3.5 20l1.1-4.1A8.5 8.5 0 1 1 20.5 11.5Z"></path>
-          <path d="M8.8 8.3c.2-.4.4-.4.7-.4h.5c.2 0 .4.1.5.4l.7 1.7c.1.2.1.4-.1.6l-.6.7c.5 1 1.3 1.8 2.3 2.3l.7-.6c.2-.2.4-.2.6-.1l1.7.7c.3.1.4.3.4.5v.5c0 .3-.1.5-.4.7-.4.3-.9.4-1.4.3-2.9-.5-5.4-3-5.9-5.9-.1-.5 0-1 .3-1.4Z"></path>
-        </svg>
-      </a>
-      <a href="https://wa.me/254741346297" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-    </div>
     <div class="contact-item">
       <a href="https://github.com/A-Eddie" target="_blank" rel="noopener noreferrer" class="ci-icon" aria-label="GitHub">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1433,228 +1549,6 @@
   <p>&copy; 2026 All rights reserved. Edrean Ochieng</p>
 </footer>
 
-<script>
-  // ── Time-based welcome ──
-  const timeGreeting = document.getElementById('timeGreeting');
-  const hour = new Date().getHours();
-  const greeting = hour >= 5 && hour < 12
-    ? 'Good morning.'
-    : hour >= 12 && hour < 18
-      ? 'Good afternoon.'
-      : hour >= 18 && hour < 22
-        ? 'Good evening.'
-        : 'Good night.';
-
-  if (timeGreeting) timeGreeting.textContent = greeting;
-
-  // ── Color theme toggle ──
-  const themeToggle = document.getElementById('themeToggle');
-  const savedTheme = localStorage.getItem('theme');
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-  function setTheme(theme, persist = true) {
-    const isDark = theme === 'dark';
-    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
-
-    if (themeToggle) {
-      themeToggle.setAttribute('aria-pressed', String(isDark));
-      themeToggle.setAttribute('aria-label', isDark ? 'Disable dark mode' : 'Enable dark mode');
-      themeToggle.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
-    }
-
-    if (persist) localStorage.setItem('theme', isDark ? 'dark' : 'light');
-  }
-
-  setTheme(savedTheme || (prefersDark ? 'dark' : 'light'), false);
-
-  if (themeToggle) {
-    themeToggle.addEventListener('click', () => {
-      const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      setTheme(nextTheme);
-    });
-  }
-
-  // ── Hamburger menu toggle ──
-  const hamburger = document.getElementById('hamburger');
-  const mobileMenu = document.getElementById('mobileMenu');
-  
-  if (hamburger) {
-    hamburger.addEventListener('click', () => {
-      const isOpen = mobileMenu.classList.toggle('open');
-      hamburger.setAttribute('aria-expanded', isOpen);
-      mobileMenu.removeAttribute('hidden');
-    });
-  }
-  
-  document.querySelectorAll('.mm-link').forEach(link => {
-    link.addEventListener('click', () => {
-      mobileMenu.classList.remove('open');
-      hamburger.setAttribute('aria-expanded', 'false');
-      mobileMenu.setAttribute('hidden', '');
-    });
-  });
-
-  // ── Scroll reveal animation ──
-  const revealObserver = new IntersectionObserver((entries) => {
-    entries.forEach((entry, index) => {
-      if (entry.isIntersecting) {
-        const delay = entry.target.closest('.skills-grid')
-          ? Array.from(entry.target.parentElement.children).indexOf(entry.target) * 60 
-          : 0;
-        setTimeout(() => entry.target.classList.add('visible'), delay);
-        revealObserver.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.12 });
-
-  document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
-
-  // ── Contact form validation and submission ──
-  async function handleSubmit(event) {
-    event?.preventDefault?.();
-    
-    const fname = document.getElementById('fname');
-    const femail = document.getElementById('femail');
-    const fsubject = document.getElementById('fsubject');
-    const fmessage = document.getElementById('fmessage');
-    const submitBtn = document.querySelector('.form-submit');
-    const successMsg = document.getElementById('formSuccess');
-    
-    // Reset error states
-    [fname, femail, fsubject, fmessage].forEach(field => {
-      field?.classList.remove('error');
-      field?.removeAttribute('aria-invalid');
-    });
-
-    // Validate fields
-    const nameValue = fname?.value.trim() || '';
-    const emailValue = femail?.value.trim() || '';
-    const subjectValue = fsubject?.value.trim() || '';
-    const messageValue = fmessage?.value.trim() || '';
-    
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const errors = [];
-
-    if (!nameValue) errors.push({ field: fname, msg: 'Name is required' });
-    if (!emailValue) errors.push({ field: femail, msg: 'Email is required' });
-    else if (!emailRegex.test(emailValue)) errors.push({ field: femail, msg: 'Invalid email format' });
-    if (!subjectValue) errors.push({ field: fsubject, msg: 'Subject is required' });
-    if (!messageValue) errors.push({ field: fmessage, msg: 'Message is required' });
-
-    if (errors.length > 0) {
-      errors.forEach(({ field, msg }) => {
-        field?.classList.add('error');
-        field?.setAttribute('aria-invalid', 'true');
-      });
-      alert(errors.map(e => e.msg).join('\n'));
-      return false;
-    }
-
-    // Submit to backend API
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Sending...';
-
-    try {
-      const backendURL = window.location.hostname === 'localhost' 
-        ? 'http://localhost:5000' 
-        : 'https://edrean-backend.vercel.app'; // Update with your production URL
-
-      const response = await fetch(`${backendURL}/api/contact`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: nameValue,
-          email: emailValue,
-          subject: subjectValue,
-          message: messageValue,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        // Show success message
-        if (successMsg) {
-          successMsg.style.display = 'block';
-        }
-        submitBtn.style.display = 'none';
-        
-        // Reset form
-        document.getElementById('contactForm')?.reset();
-
-        // Hide success message after 5 seconds
-        setTimeout(() => {
-          if (successMsg) {
-            successMsg.style.display = 'none';
-          }
-          if (submitBtn) {
-            submitBtn.style.display = 'block';
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Send Message →';
-          }
-        }, 5000);
-      } else {
-        // Handle API validation errors
-        if (data.errors && Array.isArray(data.errors)) {
-          data.errors.forEach(error => {
-            const fieldId = `f${error.field}`;
-            const field = document.getElementById(fieldId);
-            if (field) {
-              field.classList.add('error');
-              field.setAttribute('aria-invalid', 'true');
-            }
-          });
-          alert('Please check the form and try again.');
-        } else {
-          alert(data.message || 'Failed to send message. Please try again.');
-        }
-        
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Send Message →';
-      }
-    } catch (error) {
-      console.error('Form submission error:', error);
-      alert('Failed to send message. Please try again later or contact directly: edreanochieng@gmail.com');
-      
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Send Message →';
-    }
-
-    return false;
-  }
-
-  // Attach form submission
-  const contactForm = document.getElementById('contactForm');
-  if (contactForm) {
-    contactForm.addEventListener('submit', handleSubmit);
-  }
-
-  // ── Active navigation highlight on scroll ──
-  const sections = document.querySelectorAll('section[id]');
-  const navLinks = document.querySelectorAll('.nav-links a');
-  
-  window.addEventListener('scroll', () => {
-    let currentSection = '';
-    
-    sections.forEach(section => {
-      if (window.scrollY >= section.offsetTop - 120) {
-        currentSection = section.id;
-      }
-    });
-
-    navLinks.forEach(link => {
-      const href = link.getAttribute('href');
-      if (href === `#${currentSection}`) {
-        link.style.color = 'var(--ink)';
-        link.setAttribute('aria-current', 'page');
-      } else {
-        link.style.color = '';
-        link.removeAttribute('aria-current');
-      }
-    });
-  }, { passive: true });
-</script>
+<script src="index.js" defer></script>
 </body>
 </html>

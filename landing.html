@@ -4,8 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Edrean Ochieng — Engineer & Developer</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=IBM+Plex+Mono:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://www.anthropic.com" crossorigin>
   <style>
     *, *::before, *::after { 
       box-sizing: border-box; 
@@ -13,7 +12,47 @@
       padding: 0; 
     }
 
+    @font-face {
+      font-family: 'Anthropic Sans';
+      src: url('https://www.anthropic.com/_next/static/media/AnthropicSans_Roman_Web-s.p.1e3n6bt4oqimz.woff2') format('woff2');
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Anthropic Sans';
+      src: url('https://www.anthropic.com/_next/static/media/AnthropicSans_Italic_Web-s.p.212cqpul8-axk.woff2') format('woff2');
+      font-style: italic;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Anthropic Serif';
+      src: url('https://www.anthropic.com/_next/static/media/AnthropicSerif_Roman_Web-s.p.0twp0vwi-lncj.woff2') format('woff2');
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Anthropic Serif';
+      src: url('https://www.anthropic.com/_next/static/media/AnthropicSerif_Italic_Web-s.p.1fjksu1uimpf3.woff2') format('woff2');
+      font-style: italic;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Anthropic Mono';
+      src: url('https://www.anthropic.com/_next/static/media/AnthropicMono_Roman_Web-s.p.16xhthj2n-pap.woff2') format('woff2');
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Anthropic Mono';
+      src: url('https://www.anthropic.com/_next/static/media/AnthropicMono_Italic_Web-s.p.0x1wr-4z1xgw3.woff2') format('woff2');
+      font-style: italic;
+      font-display: swap;
+    }
+
     :root {
+      --font-sans: 'Anthropic Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+      --font-serif: 'Anthropic Serif', Georgia, 'Times New Roman', serif;
+      --font-mono: 'Anthropic Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
       --ink:    #0a0a0a;
       --paper:  #fafaf8;
       --muted:  #6b6b6b;
@@ -30,7 +69,7 @@
     }
 
     body {
-      font-family: 'Inter', sans-serif;
+      font-family: var(--font-sans);
       background: linear-gradient(135deg, #fafaf8 0%, #f5f2f0 100%);
       background-attachment: fixed;
       color: var(--ink);
@@ -84,7 +123,7 @@
     }
 
     .landing-tagline {
-      font-family: 'Inter', sans-serif;
+      font-family: var(--font-serif);
       font-size: clamp(1.2rem, 3vw, 2rem);
       font-weight: 600;
       letter-spacing: -0.02em;
@@ -106,7 +145,7 @@
       align-items: center;
       gap: 0.5rem;
       padding: 0.9rem 2.5rem;
-      font-family: 'IBM Plex Mono', monospace;
+      font-family: var(--font-mono);
       font-size: 0.82rem;
       letter-spacing: 0.05em;
       border-radius: 8px;
@@ -130,7 +169,7 @@
     .landing-scroll {
       position: absolute;
       bottom: 2rem;
-      font-family: 'IBM Plex Mono', monospace;
+      font-family: var(--font-mono);
       font-size: 0.75rem;
       letter-spacing: 0.08em;
       color: var(--muted);
@@ -174,8 +213,8 @@
   <div class="landing-container">
     <img src="images/Edrean.o logo.png" alt="Edrean Ochieng" class="landing-logo" />
     <div class="landing-tagline">Engineer • Developer • <span>Designer</span></div>
-    <a href="/main" class="landing-button">Enter Site →</a>
-    <div class="landing-scroll">or scroll down</div>
+    <a href="index.html" class="landing-button">Enter Site →</a>
+    <div class="landing-scroll">dive in</div>
   </div>
   <script>
     const landingContainer = document.querySelector('.landing-container');

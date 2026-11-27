@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import contactRoutes from './routes/contact.js';
+import donationRoutes from './routes/donations.js';
 
 dotenv.config();
 
@@ -14,13 +15,19 @@ const __dirname = dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 // ── MIDDLEWARE ──
 app.use(helmet());
 app.use(morgan('dev'));
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    origin(origin, callback) {
+      callback(null, !origin || allowedOrigins.includes(origin));
+    },
     methods: ['GET', 'POST'],
     allowedHeaders: ['Content-Type'],
     credentials: true,
@@ -40,6 +47,7 @@ app.get('/main', (req, res) => {
 
 // ── API ROUTES ──
 app.use('/api/contact', contactRoutes);
+app.use('/api/donations', donationRoutes);
 
 // ── STATIC FILES ──
 app.use(express.static(__dirname));
