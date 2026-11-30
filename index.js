@@ -41,22 +41,37 @@
   // ── Hamburger menu toggle ──
   const hamburger = document.getElementById('hamburger');
   const mobileMenu = document.getElementById('mobileMenu');
-  
-  if (hamburger) {
+
+  function setMobileMenuOpen(open) {
+    if (!hamburger || !mobileMenu) return;
+    mobileMenu.classList.toggle('open', open);
+    mobileMenu.hidden = !open;
+    hamburger.setAttribute('aria-expanded', String(open));
+    document.body.classList.toggle('menu-open', open);
+  }
+
+  if (hamburger && mobileMenu) {
     hamburger.addEventListener('click', () => {
-      const isOpen = mobileMenu.classList.toggle('open');
-      hamburger.setAttribute('aria-expanded', isOpen);
-      mobileMenu.removeAttribute('hidden');
+      setMobileMenuOpen(!mobileMenu.classList.contains('open'));
+    });
+
+    document.querySelectorAll('.mm-link').forEach(link => {
+      link.addEventListener('click', () => setMobileMenuOpen(false));
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && mobileMenu.classList.contains('open')) {
+        setMobileMenuOpen(false);
+        hamburger.focus();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 900 && mobileMenu.classList.contains('open')) {
+        setMobileMenuOpen(false);
+      }
     });
   }
-  
-  document.querySelectorAll('.mm-link').forEach(link => {
-    link.addEventListener('click', () => {
-      mobileMenu.classList.remove('open');
-      hamburger.setAttribute('aria-expanded', 'false');
-      mobileMenu.setAttribute('hidden', '');
-    });
-  });
 
   // ── Scroll reveal animation ──
   const revealObserver = new IntersectionObserver((entries) => {

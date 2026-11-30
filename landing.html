@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Edrean Ochieng — Engineer & Developer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -72,7 +72,7 @@
       gap: 2rem;
       position: relative;
       z-index: 1;
-      padding: 2rem;
+      padding: max(2rem, env(safe-area-inset-top, 0px)) max(1.5rem, env(safe-area-inset-right, 0px)) max(4.5rem, env(safe-area-inset-bottom, 0px)) max(1.5rem, env(safe-area-inset-left, 0px));
       opacity: 1;
       transform: scale(1);
       transition: opacity .55s ease, transform .55s ease;
@@ -168,12 +168,41 @@
       }
     }
 
+    @media (max-width: 900px) {
+      body {
+        background-attachment: scroll;
+      }
+    }
+
     @media (max-width: 560px) {
       .landing-container {
-        gap: 1.5rem;
+        gap: 1.4rem;
       }
       .landing-logo {
-        max-width: 240px;
+        max-width: 220px;
+      }
+      .landing-button {
+        min-height: 46px;
+        padding: 0.85rem 2rem;
+      }
+    }
+
+    @media (max-height: 520px) {
+      .landing-container {
+        gap: 0.9rem;
+        padding-top: max(1.25rem, env(safe-area-inset-top, 0px));
+        padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+      }
+      .landing-logo {
+        max-width: 155px;
+      }
+      .landing-button {
+        margin-top: 0.35rem;
+        padding: 0.7rem 1.8rem;
+      }
+      .landing-scroll {
+        position: static;
+        margin-top: 0.35rem;
       }
     }
   </style>

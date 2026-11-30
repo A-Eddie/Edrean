@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="Edrean Ochieng — Mechanical Engineering student & Full-Stack Software Engineer building products in Nairobi, Kenya, featuring an interactive playable arcade game." />
   <meta name="theme-color" content="#121820" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -165,10 +165,16 @@
     .nav-links a:hover::after { width: 100%; }
     .nav-links a:hover { color: var(--ink); }
 
+    .nav-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin-left: 0.5rem;
+    }
+
     .theme-toggle {
-      width: 34px;
-      height: 34px;
-      margin-left: .75rem;
+      width: 38px;
+      height: 38px;
       border: 1px solid var(--line);
       border-radius: 50%;
       display: inline-flex;
@@ -188,41 +194,83 @@
 
     .hamburger {
       display: none;
-      flex-direction: column; gap: 5px; cursor: pointer;
-      background: none; border: none; padding: 4px;
+      width: 40px;
+      height: 40px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      background: none;
+      border: 1px solid transparent;
+      border-radius: 50%;
+      padding: 4px;
+      transition: background .2s ease, border-color .2s ease;
+    }
+    .hamburger:hover,
+    .hamburger:focus-visible {
+      border-color: var(--line);
+      background: rgba(18,18,18,.06);
+      outline: none;
+    }
+    html[data-theme="dark"] .hamburger:hover,
+    html[data-theme="dark"] .hamburger:focus-visible {
+      background: rgba(244,239,233,.08);
     }
     .hamburger span {
-      display: block; width: 22px; height: 1.5px;
-      background: var(--ink); transition: all .3s;
+      display: block;
+      width: 20px;
+      height: 1.6px;
+      background: var(--ink);
+      border-radius: 2px;
+      transition: transform .25s ease, opacity .2s ease;
+    }
+    .hamburger[aria-expanded="true"] span:nth-child(1) {
+      transform: translateY(6.6px) rotate(45deg);
+    }
+    .hamburger[aria-expanded="true"] span:nth-child(2) {
+      opacity: 0;
+    }
+    .hamburger[aria-expanded="true"] span:nth-child(3) {
+      transform: translateY(-6.6px) rotate(-45deg);
+    }
+
+    body.menu-open {
+      overflow: hidden;
     }
 
     .mobile-menu {
       display: none;
       position: fixed;
       inset: 0;
-      top: var(--nav-h);
-      background: linear-gradient(135deg, rgba(250,250,248,0.98) 0%, rgba(245,242,240,0.98) 100%);
-      backdrop-filter: blur(16px);
+      padding: calc(var(--nav-h) + 2.5rem + env(safe-area-inset-top, 0px)) 1.5rem calc(2rem + env(safe-area-inset-bottom, 0px));
+      background: linear-gradient(135deg, rgba(250,250,248,0.97) 0%, rgba(245,242,240,0.97) 100%);
+      backdrop-filter: blur(18px);
       z-index: 99;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2.5rem;
+      gap: clamp(1.25rem, 4vh, 2.25rem);
+      overflow-y: auto;
+    }
+    html[data-theme="dark"] .mobile-menu {
+      background: linear-gradient(135deg, rgba(17, 19, 21, 0.97) 0%, rgba(24, 27, 30, 0.97) 100%);
     }
     .mobile-menu.open { display: flex; }
     .mobile-menu a {
       font-family: var(--font-sans);
-      font-size: 1.75rem;
+      font-size: clamp(1.35rem, 5vw, 1.75rem);
       font-weight: 700;
       color: var(--ink);
       text-decoration: none;
+      padding: 0.35rem 0.75rem;
       transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
       position: relative;
     }
     .mobile-menu a::after {
       content: '';
       position: absolute;
-      bottom: -8px;
+      bottom: -4px;
       left: 50%;
       transform: translateX(-50%);
       width: 0;
@@ -1182,6 +1230,13 @@
     }
 
     @media (max-width: 900px) {
+      body { background-attachment: scroll; }
+      nav {
+        top: calc(.75rem + env(safe-area-inset-top, 0px));
+        width: calc(100% - 1.5rem);
+      }
+      .nav-links { display: none; }
+      .hamburger { display: flex; }
       #home { grid-template-columns: 1fr; align-items: start; }
       .hero-image { width: min(100%, 340px); justify-content: flex-start; padding-top: 1rem; }
       .hero-image img { max-width: 340px; }
@@ -1192,19 +1247,26 @@
     }
 
     @media (max-width: 560px) {
-      nav { top: .65rem; width: calc(100% - 1.25rem); }
-      .nav-links { display: none; }
-      .hamburger { display: flex; }
-      #home { padding-bottom: 7rem; }
-      #home::after { bottom: 2.5rem; }
-      .hero-name { font-size: clamp(3.8rem, 18vw, 6rem); }
-      .hero-name .line2 { margin-left: .16em; }
+      nav {
+        top: calc(.65rem + env(safe-area-inset-top, 0px));
+        width: calc(100% - 1.25rem);
+        padding: 0 .5rem 0 .85rem;
+      }
+      #home { padding-bottom: 5.5rem; }
+      #home::after { bottom: 2rem; }
+      .hero-name { font-size: clamp(3.1rem, 15.5vw, 5.2rem); margin-left: 0; }
+      .hero-name .line2 { margin-left: .12em; }
+      .hero-ctas { gap: 0.75rem; }
+      .btn { min-height: 44px; padding: .8rem 1.3rem; }
       .hero-image { width: 100%; }
       .hero-image img { max-width: 320px; aspect-ratio: 4 / 5; border-radius: 18px; }
       .visual-index { grid-template-columns: 1fr 1fr; gap: .5rem; }
       .visual-index figure:first-child, .visual-index figure:last-child { grid-column: span 2; }
       .skills-grid { grid-template-columns: 1fr; }
       .contact-form { padding: 1rem; }
+      .form-group input,
+      .form-group textarea { font-size: 16px; }
+      .form-submit { width: 100%; justify-content: center; min-height: 48px; }
     }
   </style>
 </head>
@@ -1221,14 +1283,16 @@
     <li><a href="donate.html">Donate</a></li>
     <li><a href="#contact">Contact</a></li>
   </ul>
-  <button class="theme-toggle" id="themeToggle" type="button" aria-label="Enable dark mode" aria-pressed="false" title="Toggle dark mode">
-    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.7 6.7 0 0 0 21 12.8Z"></path>
-    </svg>
-  </button>
-  <button class="hamburger" id="hamburger" aria-label="Toggle navigation menu" aria-expanded="false">
-    <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
-  </button>
+  <div class="nav-actions">
+    <button class="theme-toggle" id="themeToggle" type="button" aria-label="Enable dark mode" aria-pressed="false" title="Toggle dark mode">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.7 6.7 0 0 0 21 12.8Z"></path>
+      </svg>
+    </button>
+    <button class="hamburger" id="hamburger" type="button" aria-label="Toggle navigation menu" aria-expanded="false">
+      <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+    </button>
+  </div>
 </nav>
 
 <!-- MOBILE MENU -->

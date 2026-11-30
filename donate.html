@@ -2,27 +2,58 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="Support Edrean Ochieng's work with M-Pesa." />
   <title>Support my work — Edrean Ochieng</title>
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap" />
+  <script>
+    (function () {
+      const saved = localStorage.getItem('theme');
+      if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    })();
+  </script>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
 
     :root {
-      --font-sans: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-      --font-serif: Georgia, "Times New Roman", serif;
-      --font-mono: "SFMono-Regular", Consolas, monospace;
+      --font-sans: "DM Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
       --ink: #171513;
       --muted: #625a54;
       --paper: #f5f1ee;
       --accent: #8b3d2a;
       --line: rgba(23, 21, 19, .14);
+      --surface: rgba(248, 245, 242, .82);
+      --input-bg: rgba(255, 255, 255, .66);
+      --input-border: rgba(23, 21, 19, .2);
+      --preset-bg: rgba(255, 255, 255, .58);
+      --btn-text: #ffffff;
+    }
+
+    html[data-theme="dark"] {
+      --ink: #f4efe9;
+      --muted: #b8b0a8;
+      --paper: #111315;
+      --accent: #e0835f;
+      --line: rgba(244, 239, 233, .16);
+      --surface: rgba(20, 22, 25, .86);
+      --input-bg: rgba(27, 30, 32, .85);
+      --input-border: rgba(244, 239, 233, .2);
+      --preset-bg: rgba(27, 30, 32, .75);
+      --btn-text: #111315;
     }
 
     body {
-      min-height: 100vh;
+      min-height: 100svh;
       margin: 0;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
       color: var(--ink);
       background:
         radial-gradient(circle at 12% 18%, rgba(214, 92, 66, .12), transparent 34%),
@@ -31,7 +62,14 @@
       font-family: var(--font-sans);
       font-size: 16px;
       line-height: 1.6;
+      overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
+    }
+    html[data-theme="dark"] body {
+      background:
+        radial-gradient(circle at 12% 18%, rgba(224, 131, 95, .14), transparent 34%),
+        radial-gradient(circle at 88% 24%, rgba(105, 127, 161, .14), transparent 38%),
+        linear-gradient(180deg, #16181b, var(--paper));
     }
 
     a { color: inherit; }
@@ -39,38 +77,39 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 0.5rem;
       width: min(calc(100% - 2rem), 1180px);
       min-height: 58px;
       margin: 1rem auto 0;
       padding: .5rem .65rem .5rem 1rem;
       border: 1px solid var(--line);
       border-radius: 999px;
-      background: rgba(248, 245, 242, .82);
-      box-shadow: 0 12px 30px rgba(18, 18, 18, .07);
+      background: var(--surface);
+      box-shadow: 0 12px 30px rgba(18, 18, 18, .08);
       backdrop-filter: blur(12px);
     }
-    .brand { display: inline-flex; align-items: center; text-decoration: none; }
+    .brand { display: inline-flex; align-items: center; text-decoration: none; flex-shrink: 0; }
     .brand img { display: block; width: auto; height: 36px; }
     .topbar-links { display: flex; align-items: center; gap: .35rem; font-size: .82rem; }
     .topbar-links a,
-    .topbar-links span { padding: .55rem .9rem; border-radius: 999px; text-decoration: none; }
+    .topbar-links span { padding: .5rem .85rem; border-radius: 999px; text-decoration: none; white-space: nowrap; }
     .topbar-links a { color: var(--muted); transition: background .2s ease, color .2s ease; }
     .topbar-links a:hover,
-    .topbar-links a:focus-visible { color: var(--ink); background: rgba(18, 18, 18, .06); }
+    .topbar-links a:focus-visible { color: var(--ink); background: rgba(128, 128, 128, .12); }
     .topbar-links span { border: 1px solid var(--accent); color: var(--accent); }
 
     main {
       display: grid;
-      min-height: calc(100vh - 92px);
+      min-height: calc(100svh - 92px);
       place-items: center;
-      padding: clamp(3rem, 8vw, 7rem) 1.5rem;
+      padding: clamp(2rem, 6vw, 5.5rem) clamp(1.15rem, 4vw, 1.5rem);
     }
-    .donation-content { width: min(100%, 760px); padding: 2rem 0; }
+    .donation-content { width: min(100%, 720px); padding: 1rem 0; }
     .eyebrow {
       display: flex;
       align-items: center;
       gap: .75rem;
-      margin: 0 0 1.2rem;
+      margin: 0 0 1rem;
       color: var(--accent);
       font: 600 .68rem/1.4 var(--font-mono);
       letter-spacing: .15em;
@@ -80,71 +119,75 @@
     h1 {
       max-width: 12ch;
       margin: 0;
-      font: 500 clamp(3rem, 8vw, 6.5rem)/.98 var(--font-serif);
-      letter-spacing: -.065em;
+      font: 500 clamp(2.6rem, 7.5vw, 5.8rem)/.98 var(--font-serif);
+      letter-spacing: -.055em;
     }
     .intro {
       max-width: 55ch;
-      margin: 1.5rem 0 2rem;
+      margin: 1.15rem 0 1.65rem;
       color: var(--muted);
-      font-size: clamp(1.05rem, 2vw, 1.2rem);
+      font-size: clamp(0.98rem, 2vw, 1.15rem);
     }
     form {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1rem;
       max-width: 600px;
-      padding-top: 1.5rem;
+      padding-top: 1.35rem;
       border-top: 1px solid var(--line);
     }
-    .field { display: grid; gap: .45rem; }
+    .field { display: grid; gap: .4rem; align-content: start; }
     .field label { font-size: .82rem; font-weight: 600; }
     .field input {
       width: 100%;
       min-height: 48px;
       padding: .75rem .85rem;
-      border: 1px solid rgba(23, 21, 19, .2);
+      border: 1px solid var(--input-border);
       border-radius: 8px;
-      background: rgba(255, 255, 255, .62);
+      background: var(--input-bg);
       color: var(--ink);
       font: inherit;
+      font-size: 16px;
     }
     .field input:focus-visible { outline: 3px solid rgba(59, 91, 219, .4); outline-offset: 2px; }
-    .field small { color: var(--muted); font-size: .75rem; }
+    .field small { color: var(--muted); font-size: .75rem; line-height: 1.45; }
     .submit-button {
+      grid-column: 1 / -1;
+      justify-self: start;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: .75rem;
       min-height: 48px;
-      align-self: end;
-      padding: .8rem 1.2rem;
+      padding: .85rem 1.75rem;
       border: 1px solid var(--ink);
       border-radius: 999px;
       background: var(--ink);
-      color: white;
+      color: var(--btn-text);
       font: 600 .9rem var(--font-sans);
       cursor: pointer;
-      transition: transform .2s ease, background .2s ease;
+      transition: transform .2s ease, background .2s ease, border-color .2s ease, color .2s ease;
     }
     .submit-button:hover:not(:disabled),
-    .submit-button:focus-visible { transform: translateY(-2px); background: var(--accent); }
+    .submit-button:focus-visible { transform: translateY(-2px); background: var(--accent); border-color: var(--accent); color: #ffffff; }
     .submit-button:disabled { cursor: wait; opacity: .65; }
     .presets {
       grid-column: 1 / -1;
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: .5rem;
     }
     .preset-btn {
       appearance: none;
-      padding: .45rem .85rem;
-      border: 1px solid rgba(23, 21, 19, .18);
+      min-height: 42px;
+      padding: .45rem .65rem;
+      border: 1px solid var(--input-border);
       border-radius: 999px;
-      background: rgba(255, 255, 255, .55);
+      background: var(--preset-bg);
       color: var(--ink);
       font: 500 .8rem var(--font-mono);
       cursor: pointer;
+      white-space: nowrap;
       transition: background .15s ease, border-color .15s ease, color .15s ease;
     }
     .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
@@ -153,7 +196,7 @@
     .preset-btn[aria-pressed="true"]:focus-visible {
       background: var(--ink);
       border-color: var(--ink);
-      color: #fff;
+      color: var(--btn-text);
     }
     .form-status {
       min-height: 1.5em;
@@ -164,17 +207,22 @@
     .form-status[data-state="pending"] { color: var(--ink); }
     .form-status[data-state="success"] { color: #1f7a60; }
     .form-status[data-state="error"] { color: #a12920; }
-    .notice { margin: 1.25rem 0 0; color: var(--muted); font-size: .78rem; }
+    html[data-theme="dark"] .form-status[data-state="success"] { color: #70c5a1; }
+    html[data-theme="dark"] .form-status[data-state="error"] { color: #ffb49a; }
+    .notice { margin: 1.15rem 0 0; color: var(--muted); font-size: .78rem; max-width: 58ch; }
     :focus-visible { outline-offset: 3px; }
 
     @media (max-width: 560px) {
-      .topbar { width: calc(100% - 1.25rem); margin-top: .65rem; }
-      .brand img { height: 32px; }
-      .topbar-links { gap: 0; font-size: .76rem; }
+      .topbar { width: calc(100% - 1.25rem); margin-top: .65rem; padding: .45rem .5rem .45rem .75rem; }
+      .brand img { height: 30px; }
+      .topbar-links { gap: .15rem; font-size: .76rem; }
       .topbar-links a,
-      .topbar-links span { padding: .5rem .7rem; }
-      main { min-height: calc(100svh - 74px); }
-      form { grid-template-columns: 1fr; }
+      .topbar-links span { padding: .45rem .65rem; }
+      main { min-height: auto; padding: 1.5rem 1.15rem 2.25rem; }
+      .donation-content { padding: 0; }
+      form { grid-template-columns: 1fr; gap: 0.9rem; }
+      .presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .submit-button { width: 100%; justify-self: stretch; }
     }
 
     @media (prefers-reduced-motion: reduce) {

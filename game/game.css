@@ -15,9 +15,9 @@
   --cb-emerald: #38b288;
   --cb-amber: #e9b44c;
   --cb-crimson: #df4f4f;
-  --cb-font-sans: "Anthropic Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --cb-font-serif: "Anthropic Serif", Georgia, "Times New Roman", serif;
-  --cb-font-mono: "Anthropic Mono", "SFMono-Regular", Consolas, monospace;
+  --cb-font-sans: "DM Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --cb-font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --cb-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
 
   position: relative;
   width: 100%;
@@ -510,14 +510,16 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
 
 .cb-modal-card {
   width: min(100%, 440px);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   background: var(--cb-panel-solid);
   border: 1px solid var(--cb-line);
   border-radius: 14px;
-  padding: 1.75rem;
+  padding: clamp(1.15rem, 3vw, 1.75rem);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.15rem;
 }
 
 .cb-modal-header {
@@ -712,10 +714,32 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
   padding: 0 0.95rem;
 }
 
+/* Safe-area support for notched phones & gesture bars in fullscreen mode */
+.cb-root.cb-mode-fullscreen .cb-title-screen {
+  padding-top: max(clamp(1.1rem, 3vw, 2.75rem), env(safe-area-inset-top));
+  padding-right: max(clamp(1.1rem, 3vw, 2.75rem), env(safe-area-inset-right));
+  padding-bottom: max(clamp(1.1rem, 3vw, 2.75rem), env(safe-area-inset-bottom));
+  padding-left: max(clamp(1.1rem, 3vw, 2.75rem), env(safe-area-inset-left));
+}
+
+.cb-root.cb-mode-fullscreen .cb-hud {
+  padding-top: max(clamp(0.6rem, 1.8vw, 1.25rem), env(safe-area-inset-top));
+  padding-right: max(clamp(0.6rem, 1.8vw, 1.25rem), env(safe-area-inset-right));
+  padding-bottom: max(clamp(0.6rem, 1.8vw, 1.25rem), env(safe-area-inset-bottom));
+  padding-left: max(clamp(0.6rem, 1.8vw, 1.25rem), env(safe-area-inset-left));
+}
+
+.cb-root.cb-mode-fullscreen .cb-touch-pad {
+  left: max(0.75rem, env(safe-area-inset-left));
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+}
+
 @media (max-width: 780px), (pointer: coarse) {
   .cb-root.cb-mode-embedded {
     aspect-ratio: auto;
-    min-height: 540px;
+    min-height: 520px;
+    height: min(76svh, 580px);
   }
   .cb-touch-pad {
     display: flex;
@@ -762,6 +786,224 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
     top: 4.85rem;
     bottom: auto;
     transform: translateX(-50%);
+  }
+}
+
+/* Narrow phone portrait: prevent HUD and weapon dock from ever clipping horizontally */
+@media (max-width: 640px) {
+  .cb-hud {
+    padding: 0.55rem;
+  }
+  .cb-hud-top {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .cb-hud-cluster {
+    gap: 0.5rem;
+    padding: 0.32rem 0.52rem;
+    max-width: 100%;
+  }
+  .cb-hud-top > .cb-hud-cluster:first-child {
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+  .cb-hud-top > .cb-hud-cluster:nth-child(2) {
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+  .cb-hud-utils {
+    margin-left: auto;
+    gap: 0.35rem;
+  }
+  .cb-icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .cb-hull-row {
+    gap: 0.2rem;
+  }
+  .cb-hull-pip {
+    width: 15px;
+    height: 15px;
+  }
+  .cb-energy-wrap {
+    min-width: 52px;
+  }
+  .cb-metric-kicker {
+    font-size: 0.56rem;
+    letter-spacing: 0.08em;
+  }
+  .cb-metric-val {
+    font-size: 0.94rem;
+  }
+  .cb-hud-bottom {
+    width: 100%;
+  }
+  .cb-weapon-dock {
+    width: 100%;
+    max-width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.28rem;
+    padding: 0.28rem;
+  }
+  .cb-weapon-slot {
+    min-width: 0;
+    width: 100%;
+    padding: 0.34rem 0.32rem;
+    align-items: center;
+    text-align: center;
+  }
+  .cb-weapon-head {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.12rem;
+    font-size: 0.64rem;
+    white-space: normal;
+    line-height: 1.15;
+    text-align: center;
+  }
+  .cb-weapon-cost {
+    font-size: 0.58rem;
+  }
+  .cb-touch-pad {
+    left: 0.55rem;
+    right: 0.55rem;
+    bottom: 4.65rem;
+  }
+  .cb-root.cb-mode-fullscreen .cb-touch-pad {
+    left: max(0.55rem, env(safe-area-inset-left));
+    right: max(0.55rem, env(safe-area-inset-right));
+    bottom: calc(4.65rem + env(safe-area-inset-bottom));
+  }
+  .cb-dpad {
+    grid-template-columns: repeat(3, 42px);
+    grid-template-rows: repeat(2, 42px);
+    gap: 4px;
+  }
+  .cb-touch-btn {
+    min-width: 42px;
+    min-height: 42px;
+  }
+  .cb-touch-btn-wide {
+    padding: 0 0.78rem;
+  }
+  .cb-offline-banner {
+    top: 6.2rem;
+  }
+  .cb-root[data-phase="title"] .cb-offline-banner {
+    top: 4.5rem;
+  }
+  .cb-title-desc {
+    font-size: 0.88rem;
+  }
+  .cb-diff-group {
+    width: 100%;
+  }
+  .cb-diff-btn {
+    flex: 1 1 0;
+    padding: 0.48rem 0.5rem;
+    font-size: 0.72rem;
+    text-align: center;
+  }
+  .cb-stat-grid {
+    gap: 0.45rem;
+  }
+  .cb-stat-tile-val {
+    font-size: 1rem;
+  }
+}
+
+/* Compact phone landscape (short viewport heights like 844x390) */
+@media (max-height: 500px) {
+  .cb-title-screen {
+    padding: 0.65rem 1rem;
+    gap: 0.35rem;
+  }
+  .cb-root.cb-mode-fullscreen .cb-title-screen {
+    padding-top: max(0.65rem, env(safe-area-inset-top));
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+    padding-left: max(1rem, env(safe-area-inset-left));
+  }
+  .cb-title-meta {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .cb-title-body {
+    gap: 0.55rem;
+    max-width: 540px;
+  }
+  .cb-title-emblem {
+    width: min(100%, 215px);
+  }
+  .cb-title-desc {
+    font-size: 0.8rem;
+    line-height: 1.35;
+    max-width: 54ch;
+  }
+  .cb-diff-btn {
+    padding: 0.36rem 0.75rem;
+    font-size: 0.7rem;
+  }
+  .cb-btn {
+    min-height: 38px;
+    padding: 0.45rem 1.05rem;
+    font-size: 0.76rem;
+  }
+  .cb-control-hint {
+    font-size: 0.64rem;
+  }
+  .cb-hud {
+    padding: 0.45rem 0.75rem;
+  }
+  .cb-hud-cluster {
+    padding: 0.3rem 0.55rem;
+    gap: 0.55rem;
+  }
+  .cb-metric-val {
+    font-size: 0.96rem;
+  }
+  .cb-hull-pip {
+    width: 15px;
+    height: 15px;
+  }
+  .cb-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .cb-weapon-role {
+    display: none;
+  }
+  .cb-weapon-slot {
+    min-width: 108px;
+    padding: 0.28rem 0.5rem;
+  }
+  .cb-touch-pad {
+    bottom: 3.45rem;
+  }
+  .cb-root.cb-mode-fullscreen .cb-touch-pad {
+    bottom: calc(3.45rem + env(safe-area-inset-bottom));
+  }
+  .cb-dpad {
+    grid-template-columns: repeat(3, 38px);
+    grid-template-rows: repeat(2, 38px);
+    gap: 3px;
+  }
+  .cb-touch-btn {
+    min-width: 38px;
+    min-height: 38px;
+    font-size: 0.68rem;
+  }
+  .cb-modal-card {
+    padding: 1rem 1.2rem;
+    gap: 0.75rem;
+  }
+  .cb-modal-title {
+    font-size: 1.5rem;
   }
 }
 
@@ -820,5 +1062,12 @@ html[data-theme="dark"] #play {
 }
 
 html[data-theme="dark"] .play-fullscreen-link {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(27, 30, 32, 0.74);
+  border-color: rgba(244, 239, 233, 0.18);
+}
+
+html[data-theme="dark"] .play-fullscreen-link:hover,
+html[data-theme="dark"] .play-fullscreen-link:focus-visible {
+  background: rgba(224, 131, 95, 0.18);
+  border-color: var(--accent);
 }
