@@ -3,52 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="description" content="Edrean Ochieng — Mechanical Engineering student & Full-Stack Software Engineer building products in Nairobi, Kenya, featuring an interactive playable arcade game." />
+  <meta name="theme-color" content="#121820" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CircuitBrk" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <title>Edrean Ochieng — Engineer & Developer</title>
-  <link rel="preconnect" href="https://www.anthropic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap" />
+  <link rel="stylesheet" href="/game/game.css" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-    @font-face {
-      font-family: "Anthropic Sans";
-      src: url("https://www.anthropic.com/_next/static/media/AnthropicSans_Roman_Web-s.p.1e3n6bt4oqimz.woff2") format("woff2");
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: "Anthropic Sans";
-      src: url("https://www.anthropic.com/_next/static/media/AnthropicSans_Italic_Web-s.p.212cqpul8-axk.woff2") format("woff2");
-      font-style: italic;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: "Anthropic Serif";
-      src: url("https://www.anthropic.com/_next/static/media/AnthropicSerif_Roman_Web-s.p.0twp0vwi-lncj.woff2") format("woff2");
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: "Anthropic Serif";
-      src: url("https://www.anthropic.com/_next/static/media/AnthropicSerif_Italic_Web-s.p.1fjksu1uimpf3.woff2") format("woff2");
-      font-style: italic;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: "Anthropic Mono";
-      src: url("https://www.anthropic.com/_next/static/media/AnthropicMono_Roman_Web-s.p.16xhthj2n-pap.woff2") format("woff2");
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: "Anthropic Mono";
-      src: url("https://www.anthropic.com/_next/static/media/AnthropicMono_Italic_Web-s.p.0x1wr-4z1xgw3.woff2") format("woff2");
-      font-style: italic;
-      font-display: swap;
-    }
-
     :root {
-      --font-sans: "Anthropic Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-      --font-serif: "Anthropic Serif", Georgia, "Times New Roman", serif;
-      --font-mono: "Anthropic Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      --font-sans: "DM Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
       --ink: #121212;
       --paper: #f5f1ee;
       --muted: #5d5651;
@@ -73,8 +48,8 @@
         radial-gradient(circle at 12% 18%, rgba(214, 92, 66, 0.26), transparent 34%),
         radial-gradient(circle at 88% 24%, rgba(59, 91, 219, 0.2), transparent 38%),
         radial-gradient(circle at 68% 86%, rgba(31, 168, 118, 0.18), transparent 36%),
-        linear-gradient(180deg, rgba(246, 243, 241, 0.7), rgba(242, 239, 233, 0.78)),
-        url("https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=2200&q=85");
+        linear-gradient(180deg, rgba(246, 243, 241, 0.78), rgba(242, 239, 233, 0.84)),
+        url("/src/assets/images/intro_engineering_backdrop_1796063319484.jpg");
       background-size: cover;
       background-position: center top;
       background-attachment: fixed;
@@ -107,8 +82,8 @@
         radial-gradient(circle at 12% 18%, rgba(224, 131, 95, 0.16), transparent 34%),
         radial-gradient(circle at 88% 24%, rgba(105, 127, 161, 0.18), transparent 38%),
         radial-gradient(circle at 68% 86%, rgba(73, 157, 122, 0.14), transparent 36%),
-        linear-gradient(180deg, rgba(17, 19, 21, 0.78), rgba(12, 14, 16, 0.88)),
-        url("https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=2200&q=85");
+        linear-gradient(180deg, rgba(17, 19, 21, 0.82), rgba(12, 14, 16, 0.9)),
+        url("/src/assets/images/intro_engineering_backdrop_1796063319484.jpg");
     }
 
     /* ── SUBTLE TEXTURE ── */
@@ -685,7 +660,7 @@
 
     .skill-group {
       background-color: rgba(255, 255, 255, 0.62);
-      background-image: linear-gradient(180deg, rgba(255,255,255,.88), rgba(255,255,255,.68)), url("https://images.unsplash.com/photo-1558655146-9f40138edfeb?auto=format&fit=crop&w=900&q=80");
+      background-image: linear-gradient(180deg, rgba(255,255,255,.88), rgba(255,255,255,.68)), url("/src/assets/images/intro_engineering_backdrop_1796063319484.jpg");
       background-size: cover;
       background-position: center;
       border: 1px solid var(--line-light);
@@ -696,19 +671,19 @@
       backdrop-filter: blur(0);
     }
     .skill-group:nth-child(2) {
-      background-image: linear-gradient(180deg, rgba(255,255,255,.88), rgba(255,255,255,.68)), url("https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=80");
+      background-image: linear-gradient(180deg, rgba(255,255,255,.88), rgba(255,255,255,.68)), url("/src/assets/images/intro_software_architecture_1796063317011.jpg");
     }
     .skill-group:nth-child(3) {
-      background-image: linear-gradient(180deg, rgba(255,255,255,.88), rgba(255,255,255,.68)), url("https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=900&q=80");
+      background-image: linear-gradient(180deg, rgba(255,255,255,.88), rgba(255,255,255,.68)), url("/src/assets/images/intro_software_architecture_1796063317011.jpg");
     }
     .skill-group:nth-child(4) {
-      background-image: linear-gradient(180deg, rgba(255,255,255,.82), rgba(255,255,255,.62)), url("images/Ai signals.jpg");
+      background-image: linear-gradient(180deg, rgba(255,255,255,.84), rgba(255,255,255,.64)), url("/src/assets/images/intro_ai_signals_1796063315532.jpg");
     }
     .skill-group:nth-child(5) {
-      background-image: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.7)), url("https://images.unsplash.com/photo-1563013544-824ae1b704d3?auto=format&fit=crop&w=900&q=80");
+      background-image: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.7)), url("/src/assets/images/intro_nairobi_infrastructure_1796063318116.jpg");
     }
     .skill-group:nth-child(6) {
-      background-image: linear-gradient(180deg, rgba(255,255,255,.86), rgba(255,255,255,.66)), url("images/mechanical-systems.svg");
+      background-image: linear-gradient(180deg, rgba(255,255,255,.86), rgba(255,255,255,.66)), url("/src/assets/images/intro_mechanical_systems_1796063315104.jpg");
     }
     html[data-theme="dark"] .skill-group {
       background-color: var(--card-bg);
@@ -919,6 +894,31 @@
       color: #1a7a46;
       animation: slideUp 0.4s ease;
     }
+
+    .form-error {
+      display: none;
+      background: rgba(200, 71, 47, 0.09);
+      border: 1px solid rgba(200, 71, 47, 0.38);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: #9e2d1a;
+      animation: slideUp 0.3s ease;
+    }
+
+    html[data-theme="dark"] .form-success {
+      background: rgba(112, 197, 161, 0.14);
+      border-color: rgba(112, 197, 161, 0.4);
+      color: #8ce2bd;
+    }
+
+    html[data-theme="dark"] .form-error {
+      background: rgba(224, 131, 95, 0.15);
+      border-color: rgba(224, 131, 95, 0.45);
+      color: #ffb49a;
+    }
     
     @keyframes slideUp {
       from {
@@ -1088,28 +1088,38 @@
     }
     .visual-index figure {
       margin: 0;
+      display: flex;
+      flex-direction: column;
       overflow: hidden;
       border: 1px solid rgba(18,18,18,.12);
       border-radius: 14px;
-      background: rgba(255,255,255,.34);
+      background: var(--card-bg);
     }
     .visual-index img {
       display: block;
       width: 100%;
       aspect-ratio: 1.35 / 1;
       object-fit: cover;
+      background: #1b1e20;
       transition: transform .45s cubic-bezier(.2,.8,.2,1), filter .45s ease;
-      filter: saturate(.82);
+      filter: saturate(.96) contrast(1.03);
     }
     .visual-index figure:nth-child(2) img,
     .visual-index figure:nth-child(3) img { aspect-ratio: 1 / 1; }
-    .visual-index figure:hover img { transform: scale(1.045); filter: saturate(1); }
+    .visual-index figure:hover img { transform: scale(1.045); filter: saturate(1.06) contrast(1.05); }
     .visual-index figcaption {
-      padding: .7rem .85rem .8rem;
-      color: var(--muted);
-      font: 600 .6rem/1.2 var(--font-mono);
+      flex: 1;
+      display: flex;
+      align-items: center;
+      padding: .75rem .9rem .82rem;
+      background: var(--card-bg);
+      color: var(--ink);
+      font: 600 .64rem/1.2 var(--font-mono);
       letter-spacing: .1em;
       text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     #about, #skills, #contact { border-top: 1px solid rgba(18,18,18,.14); }
@@ -1147,6 +1157,30 @@
     .form-group input, .form-group textarea { border-radius: 8px; background: rgba(255,255,255,.45); }
     .form-submit { border-radius: 999px; }
 
+    html[data-theme="dark"] nav {
+      background: rgba(20, 22, 25, 0.84);
+      border-color: rgba(244, 239, 233, 0.14);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    html[data-theme="dark"] .nav-links a:hover {
+      background: rgba(244, 239, 233, 0.08);
+    }
+    html[data-theme="dark"] .skill-group {
+      background: rgba(27, 30, 32, 0.72);
+    }
+    html[data-theme="dark"] .contact-form {
+      background: rgba(27, 30, 32, 0.78);
+    }
+    html[data-theme="dark"] .form-group input,
+    html[data-theme="dark"] .form-group textarea {
+      background: rgba(17, 19, 21, 0.76);
+      color: var(--ink);
+    }
+    html[data-theme="dark"] .form-group input::placeholder,
+    html[data-theme="dark"] .form-group textarea::placeholder {
+      color: rgba(184, 176, 168, 0.65);
+    }
+
     @media (max-width: 900px) {
       #home { grid-template-columns: 1fr; align-items: start; }
       .hero-image { width: min(100%, 340px); justify-content: flex-start; padding-top: 1rem; }
@@ -1182,6 +1216,7 @@
   <ul class="nav-links">
     <li><a href="#about">About</a></li>
     <li><a href="#skills">Skills</a></li>
+    <li><a href="#play">Play</a></li>
     <li><a href="#papers">Papers</a></li>
     <li><a href="donate.html">Donate</a></li>
     <li><a href="#contact">Contact</a></li>
@@ -1200,6 +1235,7 @@
 <div class="mobile-menu" id="mobileMenu" role="navigation" aria-label="Mobile menu" hidden>
   <a href="#about" class="mm-link">About</a>
   <a href="#skills" class="mm-link">Skills</a>
+  <a href="#play" class="mm-link">Play</a>
   <a href="#papers" class="mm-link">Papers</a>
   <a href="donate.html" class="mm-link">Donate</a>
   <a href="#contact" class="mm-link">Contact</a>
@@ -1219,6 +1255,7 @@
     </p>
     <div class="hero-ctas">
       <a href="#contact" class="btn btn-primary">Get in touch</a>
+      <a href="#play" class="btn btn-outline">Play Circuit Breaker</a>
     </div>
   </div>
   <div class="hero-image">
@@ -1229,19 +1266,19 @@
 <!-- VISUAL INDEX -->
 <section class="visual-index" aria-label="Engineering visual index">
   <figure>
-    <img src="https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1200&q=85" alt="Engineer working with industrial machinery" loading="lazy" decoding="async" />
+    <img src="/src/assets/images/intro_mechanical_systems_1796063315104.jpg" alt="Precision CNC-machined aluminum turbine impeller, planetary gear assembly, and vernier calipers on a granite inspection table" loading="eager" decoding="async" referrerpolicy="no-referrer" />
     <figcaption>Mechanical systems</figcaption>
   </figure>
   <figure>
-    <img src="https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=85" alt="Close-up of a computer circuit board" loading="lazy" decoding="async" />
-    <figcaption>Software architecture</figcaption>
+    <img src="/src/assets/images/intro_software_architecture_1796063317011.jpg" alt="Custom matte-black printed circuit board with gold-plated traces, milled heatsink fins, and processor die" loading="eager" decoding="async" referrerpolicy="no-referrer" />
+    <figcaption>Systems architecture</figcaption>
   </figure>
   <figure>
-    <img src="images/Ai signals.jpg" alt="Colorful artificial intelligence signal network" loading="lazy" decoding="async" />
-    <figcaption>AI signals</figcaption>
+    <img src="/src/assets/images/intro_ai_signals_1796063315532.jpg" alt="Optical fiber bundles and machined brass prism lenses guiding amber and cobalt coherent light beams on a lab bench" loading="eager" decoding="async" referrerpolicy="no-referrer" />
+    <figcaption>AI &amp; optical signals</figcaption>
   </figure>
   <figure>
-    <img src="https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?auto=format&fit=crop&w=1200&q=85" alt="Nairobi-inspired city skyline and infrastructure" loading="lazy" decoding="async" />
+    <img src="/src/assets/images/intro_nairobi_infrastructure_1796063318116.jpg" alt="Golden-hour view of modern Nairobi Upper Hill towers and an elevated concrete expressway viaduct" loading="eager" decoding="async" referrerpolicy="no-referrer" />
     <figcaption>Nairobi infrastructure</figcaption>
   </figure>
 </section>
@@ -1435,6 +1472,21 @@
   </div>
 </section>
 
+<!-- PLAYABLE GAME -->
+<section id="play" aria-label="Circuit Breaker playable game">
+  <div class="play-header">
+    <div>
+      <div class="section-label">Interactive Lab</div>
+      <h2>Circuit Breaker.</h2>
+      <p class="play-intro">
+        Take a break inside a photorealistic industrial robotics test bay built with HTML5 Canvas and synthesized Web Audio. Outmaneuver four autonomous drone units, switch weapons on the fly, and clear all five waves.
+      </p>
+    </div>
+    <a href="/game" class="play-fullscreen-link">Open Fullscreen Arena →</a>
+  </div>
+  <div id="gameEmbedMount"></div>
+</section>
+
 <!-- PAPERS -->
 <section id="papers">
   <div class="section-label">Papers</div>
@@ -1540,6 +1592,7 @@
       <div class="form-success" id="formSuccess" role="status" aria-live="polite">
         Message sent successfully! I'll get back to you within 24 hours.
       </div>
+      <div class="form-error" id="formError" role="alert" aria-live="assertive"></div>
     </form>
   </div>
 </section>
@@ -1550,5 +1603,6 @@
 </footer>
 
 <script src="index.js" defer></script>
+<script type="module" src="/game/embed.js"></script>
 </body>
 </html>

@@ -29,6 +29,9 @@ logs/
 dist/
 build/
 
-# Testing
+# Testing & local deployment artifacts
 coverage/
 .nyc_output/
+.playwright-cli/
+.netlify/
+

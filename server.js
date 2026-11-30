@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import contactRoutes from './routes/contact.js';
 import donationRoutes from './routes/donations.js';
+import { resolveAllowedOrigins } from './utils/mpesaService.js';
 
 dotenv.config();
 
@@ -14,23 +15,38 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT || 5000;
-const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+app.set('trust proxy', 1);
+const PORT = process.env.PORT || 3000;
+const allowedOrigins = resolveAllowedOrigins(process.env);
 
 // ── MIDDLEWARE ──
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    frameguard: false,
+    crossOriginEmbedderPolicy: false,
+  })
+);
 app.use(morgan('dev'));
 app.use(
-  cors({
-    origin(origin, callback) {
-      callback(null, !origin || allowedOrigins.includes(origin));
-    },
-    methods: ['GET', 'POST'],
-    allowedHeaders: ['Content-Type'],
-    credentials: true,
+  cors((req, callback) => {
+    const origin = req.header('Origin');
+    const host = req.header('X-Forwarded-Host') || req.header('Host');
+    let isSameOrigin = false;
+    if (origin && host) {
+      try {
+        isSameOrigin = new URL(origin).host === host;
+      } catch {
+        isSameOrigin = false;
+      }
+    }
+    const allowed = !origin || isSameOrigin || allowedOrigins.includes(origin);
+    callback(null, {
+      origin: allowed,
+      methods: ['GET', 'POST', 'OPTIONS'],
+      allowedHeaders: ['Content-Type'],
+      credentials: true,
+    });
   })
 );
 app.use(express.json({ limit: '10mb' }));
@@ -43,6 +59,27 @@ app.get('/', (req, res) => {
 
 app.get('/main', (req, res) => {
   res.sendFile(__dirname + '/index.html');
+});
+
+app.get('/game', (req, res) => {
+  res.sendFile(__dirname + '/game.html');
+});
+
+app.get('/donate', (req, res) => {
+  res.sendFile(__dirname + '/donate.html');
+});
+
+app.get('/sw.js', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Service-Worker-Allowed', '/');
+  res.type('application/javascript');
+  res.sendFile(__dirname + '/sw.js');
+});
+
+app.get('/manifest.webmanifest', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.type('application/manifest+json');
+  res.sendFile(__dirname + '/manifest.webmanifest');
 });
 
 // ── API ROUTES ──

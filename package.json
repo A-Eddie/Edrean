@@ -6,7 +6,10 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "build": "node --check server.js && node --check sw.js && node --check index.js && node --check donate.js && node --check utils/emailService.js && node --check utils/mpesaService.js && node --check routes/contact.js && node --check routes/donations.js && node --check netlify/functions/contact.mjs && node --check netlify/functions/mpesa-stk-push.mjs && node --check netlify/functions/mpesa-callback.mjs && node --check netlify/functions/mpesa-status.mjs && node --check game/engine.js && node --check game/assets.js && node --check game/audio.js && node --check game/offline.js && node --check game/renderer.js && node --check game/controller.js && node --check game/embed.js && node --check game/standalone.js",
+    "lint": "node --check server.js && node --check sw.js && node --check index.js && node --check donate.js && node --check utils/emailService.js && node --check utils/mpesaService.js && node --check routes/contact.js && node --check routes/donations.js && node --check netlify/functions/contact.mjs && node --check netlify/functions/mpesa-stk-push.mjs && node --check netlify/functions/mpesa-callback.mjs && node --check netlify/functions/mpesa-status.mjs && node --check game/engine.js && node --check game/assets.js && node --check game/audio.js && node --check game/offline.js && node --check game/renderer.js && node --check game/controller.js && node --check game/embed.js && node --check game/standalone.js",
+    "test": "node --test game/engine.test.js game/offline.test.js routes/donations.test.js routes/contact.test.js"
   },
   "keywords": [
     "portfolio",

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Circuit Breaker — A playable 2D blueprint arena action game built by Edrean Ochieng." />
+  <meta property="og:title" content="Circuit Breaker — Edrean Ochieng" />
+  <meta property="og:description" content="Pilot a CNC-machined pulse rover across an industrial robotics test bay in Circuit Breaker — playable offline." />
+  <meta name="theme-color" content="#121820" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CircuitBrk" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <title>Circuit Breaker — Edrean Ochieng</title>
+  <link rel="stylesheet" href="/game/game.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #121820;
+    }
+  </style>
+</head>
+<body data-state="title">
+  <main id="gameMount" aria-label="Circuit Breaker game"></main>
+  <script type="module" src="/game/standalone.js"></script>
+</body>
+</html>

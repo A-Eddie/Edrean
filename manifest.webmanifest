@@ -1,0 +1,33 @@
+{
+  "id": "/game",
+  "name": "Circuit Breaker — Edrean Ochieng",
+  "short_name": "CircuitBrk",
+  "description": "Photorealistic top-down robotics arena action game playable online and offline.",
+  "start_url": "/game",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#121820",
+  "background_color": "#121820",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "/icons/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

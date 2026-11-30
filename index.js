@@ -74,56 +74,93 @@
   document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
 
   // ── Contact form validation and submission ──
+  const CONTACT_FIELDS = ['fname', 'femail', 'fsubject', 'fmessage'];
+
+  function showFormError(message) {
+    const errorEl = document.getElementById('formError');
+    const successEl = document.getElementById('formSuccess');
+    if (successEl) successEl.style.display = 'none';
+    if (errorEl) {
+      errorEl.textContent = message;
+      errorEl.style.display = 'block';
+    }
+  }
+
+  function clearFormFeedback() {
+    const errorEl = document.getElementById('formError');
+    if (errorEl) {
+      errorEl.textContent = '';
+      errorEl.style.display = 'none';
+    }
+  }
+
+  CONTACT_FIELDS.forEach(id => {
+    const field = document.getElementById(id);
+    field?.addEventListener('input', () => {
+      if (field.classList.contains('error')) {
+        field.classList.remove('error');
+        field.removeAttribute('aria-invalid');
+      }
+    });
+  });
+
   async function handleSubmit(event) {
     event?.preventDefault?.();
-    
+
     const fname = document.getElementById('fname');
     const femail = document.getElementById('femail');
     const fsubject = document.getElementById('fsubject');
     const fmessage = document.getElementById('fmessage');
     const submitBtn = document.querySelector('.form-submit');
     const successMsg = document.getElementById('formSuccess');
-    
+
+    clearFormFeedback();
+    if (successMsg) successMsg.style.display = 'none';
+
     // Reset error states
     [fname, femail, fsubject, fmessage].forEach(field => {
       field?.classList.remove('error');
       field?.removeAttribute('aria-invalid');
     });
 
-    // Validate fields
+    // Validate fields (matching server constraints)
     const nameValue = fname?.value.trim() || '';
     const emailValue = femail?.value.trim() || '';
     const subjectValue = fsubject?.value.trim() || '';
     const messageValue = fmessage?.value.trim() || '';
-    
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     const errors = [];
 
-    if (!nameValue) errors.push({ field: fname, msg: 'Name is required' });
-    if (!emailValue) errors.push({ field: femail, msg: 'Email is required' });
-    else if (!emailRegex.test(emailValue)) errors.push({ field: femail, msg: 'Invalid email format' });
-    if (!subjectValue) errors.push({ field: fsubject, msg: 'Subject is required' });
-    if (!messageValue) errors.push({ field: fmessage, msg: 'Message is required' });
+    if (!nameValue) errors.push({ field: fname, msg: 'Name is required.' });
+    else if (nameValue.length < 2) errors.push({ field: fname, msg: 'Name must be at least 2 characters.' });
+
+    if (!emailValue) errors.push({ field: femail, msg: 'Email is required.' });
+    else if (!emailRegex.test(emailValue)) errors.push({ field: femail, msg: 'Please provide a valid email address.' });
+
+    if (!subjectValue) errors.push({ field: fsubject, msg: 'Subject is required.' });
+    else if (subjectValue.length < 3) errors.push({ field: fsubject, msg: 'Subject must be at least 3 characters.' });
+
+    if (!messageValue) errors.push({ field: fmessage, msg: 'Message is required.' });
+    else if (messageValue.length < 10) errors.push({ field: fmessage, msg: 'Message must be at least 10 characters.' });
 
     if (errors.length > 0) {
-      errors.forEach(({ field, msg }) => {
+      errors.forEach(({ field }) => {
         field?.classList.add('error');
         field?.setAttribute('aria-invalid', 'true');
       });
-      alert(errors.map(e => e.msg).join('\n'));
+      showFormError(errors.map(e => e.msg).join(' '));
+      errors[0].field?.focus();
       return false;
     }
 
-    // Submit to backend API
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Sending...';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Sending...';
+    }
 
     try {
-      const backendURL = window.location.hostname === 'localhost' 
-        ? 'http://localhost:5000' 
-        : 'https://edrean-backend.vercel.app'; // Update with your production URL
-
-      const response = await fetch(`${backendURL}/api/contact`, {
+      const response = await fetch('/api/contact', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -136,54 +173,74 @@
         }),
       });
 
-      const data = await response.json();
+      const rawText = await response.text();
+      let data = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
 
-      if (data.success) {
-        // Show success message
+      if (response.ok && data.success) {
         if (successMsg) {
+          successMsg.textContent =
+            data.message || "Message sent successfully! I'll get back to you within 24 hours.";
           successMsg.style.display = 'block';
         }
-        submitBtn.style.display = 'none';
-        
-        // Reset form
+        if (submitBtn) {
+          submitBtn.style.display = 'none';
+        }
+
         document.getElementById('contactForm')?.reset();
 
-        // Hide success message after 5 seconds
         setTimeout(() => {
           if (successMsg) {
             successMsg.style.display = 'none';
           }
           if (submitBtn) {
-            submitBtn.style.display = 'block';
+            submitBtn.style.display = '';
             submitBtn.disabled = false;
             submitBtn.textContent = 'Send Message →';
           }
         }, 5000);
       } else {
-        // Handle API validation errors
-        if (data.errors && Array.isArray(data.errors)) {
+        if (data.errors && Array.isArray(data.errors) && data.errors.length > 0) {
+          let firstField = null;
           data.errors.forEach(error => {
-            const fieldId = `f${error.field}`;
-            const field = document.getElementById(fieldId);
+            const field = document.getElementById(`f${error.field}`);
             if (field) {
               field.classList.add('error');
               field.setAttribute('aria-invalid', 'true');
+              if (!firstField) firstField = field;
             }
           });
-          alert('Please check the form and try again.');
+          showFormError(
+            data.errors.map(err => err.message).filter(Boolean).join(' ') ||
+              data.message ||
+              'Please check the highlighted fields and try again.'
+          );
+          firstField?.focus();
         } else {
-          alert(data.message || 'Failed to send message. Please try again.');
+          showFormError(
+            data.message ||
+              'Unable to send your message right now. Please try again or email edreanochieng@gmail.com directly.'
+          );
         }
-        
+
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Send Message →';
+        }
+      }
+    } catch {
+      showFormError(
+        'Could not reach the server. Please check your connection or email edreanochieng@gmail.com directly.'
+      );
+
+      if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.textContent = 'Send Message →';
       }
-    } catch (error) {
-      console.error('Form submission error:', error);
-      alert('Failed to send message. Please try again later or contact directly: edreanochieng@gmail.com');
-      
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Send Message →';
     }
 
     return false;

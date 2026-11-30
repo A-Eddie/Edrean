@@ -5,33 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Support Edrean Ochieng's work with M-Pesa." />
   <title>Support my work — Edrean Ochieng</title>
-  <link rel="preconnect" href="https://www.anthropic.com" crossorigin />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
   <style>
     *, *::before, *::after { box-sizing: border-box; }
 
-    @font-face {
-      font-family: "Anthropic Sans";
-      src: url("https://www.anthropic.com/_next/static/media/AnthropicSans_Roman_Web-s.p.1e3n6bt4oqimz.woff2") format("woff2");
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: "Anthropic Serif";
-      src: url("https://www.anthropic.com/_next/static/media/AnthropicSerif_Roman_Web-s.p.0twp0vwi-lncj.woff2") format("woff2");
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: "Anthropic Mono";
-      src: url("https://www.anthropic.com/_next/static/media/AnthropicMono_Roman_Web-s.p.16xhthj2n-pap.woff2") format("woff2");
-      font-style: normal;
-      font-display: swap;
-    }
-
     :root {
-      --font-sans: "Anthropic Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-      --font-serif: "Anthropic Serif", Georgia, "Times New Roman", serif;
-      --font-mono: "Anthropic Mono", "SFMono-Regular", Consolas, monospace;
+      --font-sans: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --font-serif: Georgia, "Times New Roman", serif;
+      --font-mono: "SFMono-Regular", Consolas, monospace;
       --ink: #171513;
       --muted: #625a54;
       --paper: #f5f1ee;
@@ -149,12 +130,38 @@
     .submit-button:hover:not(:disabled),
     .submit-button:focus-visible { transform: translateY(-2px); background: var(--accent); }
     .submit-button:disabled { cursor: wait; opacity: .65; }
+    .presets {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+    }
+    .preset-btn {
+      appearance: none;
+      padding: .45rem .85rem;
+      border: 1px solid rgba(23, 21, 19, .18);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .55);
+      color: var(--ink);
+      font: 500 .8rem var(--font-mono);
+      cursor: pointer;
+      transition: background .15s ease, border-color .15s ease, color .15s ease;
+    }
+    .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .preset-btn[aria-pressed="true"],
+    .preset-btn[aria-pressed="true"]:hover,
+    .preset-btn[aria-pressed="true"]:focus-visible {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
     .form-status {
       min-height: 1.5em;
       margin: 1rem 0 0;
       color: var(--muted);
       font-size: .9rem;
     }
+    .form-status[data-state="pending"] { color: var(--ink); }
     .form-status[data-state="success"] { color: #1f7a60; }
     .form-status[data-state="error"] { color: #a12920; }
     .notice { margin: 1.25rem 0 0; color: var(--muted); font-size: .78rem; }
@@ -182,20 +189,27 @@
       <img src="images/Edrean.o logo.png" alt="Edrean Ochieng" />
     </a>
     <div class="topbar-links">
-      <a href="index.html">Portfolio</a>
+      <a href="/main">Portfolio</a>
+      <a href="/game">Play</a>
       <span aria-current="page">Donate</span>
     </div>
   </nav>
 
   <main>
     <section class="donation-content" aria-labelledby="donation-title">
-      <p class="eyebrow">Support</p>
+      <p class="eyebrow">Support · M-Pesa Express</p>
       <h1 id="donation-title">Support my work.</h1>
-      <p class="intro">Choose an amount and enter your M-Pesa number. Safaricom will send a payment prompt to your phone.</p>
+      <p class="intro">Choose an amount and enter your M-Pesa number. Safaricom will send a payment prompt directly to your phone.</p>
       <form id="donationForm">
+        <div class="presets" role="group" aria-label="Quick amount presets">
+          <button type="button" class="preset-btn" data-preset-amount="100" aria-pressed="false">KSh 100</button>
+          <button type="button" class="preset-btn" data-preset-amount="250" aria-pressed="false">KSh 250</button>
+          <button type="button" class="preset-btn" data-preset-amount="500" aria-pressed="false">KSh 500</button>
+          <button type="button" class="preset-btn" data-preset-amount="1000" aria-pressed="false">KSh 1,000</button>
+        </div>
         <div class="field">
           <label for="amount">Amount (KSh)</label>
-          <input id="amount" name="amount" type="number" min="1" max="250000" step="1" required inputmode="numeric" />
+          <input id="amount" name="amount" type="number" min="1" max="250000" step="1" placeholder="500" required inputmode="numeric" />
           <small>Enter a whole amount from KSh 1 to KSh 250,000.</small>
         </div>
         <div class="field">

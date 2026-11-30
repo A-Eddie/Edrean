@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Circuit Breaker icon">
+  <rect width="512" height="512" rx="96" fill="#121820"/>
+  <rect x="44" y="44" width="424" height="424" rx="72" fill="#171F2A" stroke="#D67A4B" stroke-width="14"/>
+  <polygon points="256,112 380,184 380,328 256,400 132,328 132,184" fill="#D67A4B" fill-opacity="0.18" stroke="#F4EFE9" stroke-width="14" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="46" fill="#D67A4B" stroke="#0A0E14" stroke-width="12"/>
+  <circle cx="256" cy="256" r="14" fill="#F4EFE9"/>
+  <rect x="302" y="242" width="128" height="28" rx="14" fill="#38B288" stroke="#0A0E14" stroke-width="8"/>
+</svg>

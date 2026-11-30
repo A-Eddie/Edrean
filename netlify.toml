@@ -1,0 +1,61 @@
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+# M-Pesa Daraja STK Push & Callback API routes on edreanochieng.netlify.app
+[[redirects]]
+  from = "/api/donations/stk-push"
+  to = "/.netlify/functions/mpesa-stk-push"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/donations/callback"
+  to = "/.netlify/functions/mpesa-callback"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/donations/status/*"
+  to = "/.netlify/functions/mpesa-status/:splat"
+  status = 200
+  force = true
+
+# Contact form API route on edreanochieng.netlify.app
+[[redirects]]
+  from = "/api/contact"
+  to = "/.netlify/functions/contact"
+  status = 200
+  force = true
+
+# Clean page routes matching Express server.js
+[[redirects]]
+  from = "/game"
+  to = "/game.html"
+  status = 200
+
+[[redirects]]
+  from = "/main"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/donate"
+  to = "/donate.html"
+  status = 200
+
+# Offline PWA headers
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+    Service-Worker-Allowed = "/"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+    Cache-Control = "no-cache"

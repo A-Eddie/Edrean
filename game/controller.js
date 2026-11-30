@@ -1,0 +1,988 @@
+// Circuit Breaker — Mountable Game Shell Controller (Embedded & Fullscreen modes)
+// Decouples 60Hz Canvas2D simulation/rendering from discrete DOM HUD updates.
+
+import {
+  WORLD_W,
+  WORLD_H,
+  WEAPONS,
+  WEAPON_ORDER,
+  DIFFICULTIES,
+  createGameState,
+  startRun,
+  continueEndless,
+  togglePause,
+  returnToTitle,
+  selectWeapon,
+  stepSimulation,
+} from './engine.js';
+import { createGameAudio } from './audio.js';
+import { renderGame, initRendererAssets } from './renderer.js';
+import { initOfflineSupport } from './offline.js';
+
+const STORAGE_BEST_SCORE = 'cb_best_score_v1';
+const STORAGE_BEST_WAVE = 'cb_best_wave_v1';
+
+function readStoredNumber(key) {
+  try {
+    const val = Number(localStorage.getItem(key));
+    return Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeStoredNumber(key, val) {
+  try {
+    localStorage.setItem(key, String(Math.max(0, Math.floor(val))));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function hullSocketSvg(variant) {
+  // 3 distinct readable states: 'full', 'cracked', 'empty'
+  if (variant === 'full') {
+    return `<svg class="cb-hull-pip" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 2.5L20 6.5V13.2C20 17.6 16.5 20.6 12 22C7.5 20.6 4 17.6 4 13.2V6.5L12 2.5Z" fill="#D67A4B" stroke="#0A0E14" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M12 5L17.4 7.8V12.8C17.4 15.9 14.9 18.2 12 19.3" fill="none" stroke="#F4EFE9" stroke-opacity="0.48" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="12" cy="11.5" r="2.4" fill="#F4EFE9"/>
+    </svg>`;
+  }
+  if (variant === 'cracked') {
+    return `<svg class="cb-hull-pip" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 2.5L20 6.5V13.2C20 17.6 16.5 20.6 12 22C7.5 20.6 4 17.6 4 13.2V6.5L12 2.5Z" fill="#DF4F4F" stroke="#0A0E14" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M13 6L10.5 11.2L13.4 12.6L10.8 18" fill="none" stroke="#0A0E14" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+  return `<svg class="cb-hull-pip" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 2.5L20 6.5V13.2C20 17.6 16.5 20.6 12 22C7.5 20.6 4 17.6 4 13.2V6.5L12 2.5Z" fill="rgba(10,14,20,0.65)" stroke="rgba(244,239,233,0.28)" stroke-width="1.8" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+function buildShellMarkup(mode) {
+  const backLinkHtml =
+    mode === 'fullscreen'
+      ? `<a href="/main" class="cb-back-link" aria-label="Back to portfolio">← Back to Portfolio</a>`
+      : `<span class="cb-back-link" aria-hidden="true">Interactive Arena</span>`;
+
+  const weaponButtonsHtml = WEAPON_ORDER.map((id) => {
+    const w = WEAPONS[id];
+    const costLabel = w.energyCost === 0 ? 'FREE' : `${w.energyCost} EN`;
+    return `<button type="button" class="cb-weapon-slot" data-weapon="${w.id}" aria-pressed="${w.id === 'pulse' ? 'true' : 'false'}" tabindex="-1">
+      <span class="cb-weapon-head">
+        <span>[${w.key}] ${w.name}</span>
+        <span class="cb-weapon-cost">${costLabel}</span>
+      </span>
+      <span class="cb-weapon-role">${w.role}</span>
+    </button>`;
+  }).join('');
+
+  return `
+    <div class="cb-root cb-mode-${mode}" data-phase="title" data-testid="circuit-breaker-root">
+      <div class="cb-canvas-wrap">
+        <canvas class="cb-canvas" data-testid="game-canvas" tabindex="0" aria-label="Circuit Breaker game arena"></canvas>
+      </div>
+
+      <!-- TITLE SCREEN -->
+      <div class="cb-layer cb-title-screen" data-layer="title">
+        <div class="cb-title-top">
+          ${backLinkHtml}
+          <div class="cb-title-meta">
+            <span class="cb-title-best" data-ref="titleBest">Best 0 · Wave 0</span>
+            <span class="cb-title-sep" data-ref="titleOfflineSep" aria-hidden="true">·</span>
+            <span class="cb-title-offline" data-ref="titleOffline">Caching offline…</span>
+          </div>
+        </div>
+
+        <div class="cb-title-body">
+          <svg class="cb-title-emblem" viewBox="0 0 380 96" role="img" aria-label="Circuit Breaker">
+            <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="10" width="62" height="62" rx="12" fill="#171F2A" stroke="#D67A4B" stroke-width="2.5"/>
+              <polygon points="34,20 50,29 50,47 34,56 18,47 18,29" fill="#D67A4B" fill-opacity="0.18" stroke="#F4EFE9" stroke-width="2"/>
+              <circle cx="34" cy="38" r="6" fill="#D67A4B" stroke="#0A0E14" stroke-width="2"/>
+              <line x1="40" y1="38" x2="57" y2="38" stroke="#52C4A0" stroke-width="3"/>
+              <line x1="65" y1="41" x2="79" y2="41" stroke="#D67A4B" stroke-width="2" stroke-dasharray="3 4"/>
+            </g>
+            <text x="86" y="42" fill="#F4EFE9" font-family="Anthropic Serif, Georgia, serif" font-size="34" font-weight="800" letter-spacing="-1.2">CIRCUIT</text>
+            <text x="86" y="75" fill="#D67A4B" font-family="Anthropic Serif, Georgia, serif" font-size="34" font-weight="800" letter-spacing="-1.2">BREAKER</text>
+            <line x1="86" y1="86" x2="262" y2="86" stroke="rgba(244,239,233,0.22)" stroke-width="1.5"/>
+          </svg>
+
+          <p class="cb-title-desc">
+            Pilot a CNC-machined pulse rover across an industrial robotics test bay. Collect brass signal cores to multiply score and charge piercing rail lances.
+          </p>
+
+          <div class="cb-diff-group" role="group" aria-label="Difficulty">
+            <button type="button" class="cb-diff-btn" data-difficulty="standard" aria-pressed="true">Standard</button>
+            <button type="button" class="cb-diff-btn" data-difficulty="overclock" aria-pressed="false">Overclock (1.5x)</button>
+          </div>
+
+          <div class="cb-title-actions">
+            <button type="button" class="cb-btn cb-btn-primary" data-start="true">Start Game</button>
+            ${
+              mode === 'embedded'
+                ? `<a href="/game" class="cb-btn cb-btn-secondary">Full Screen</a>`
+                : ''
+            }
+            <button type="button" class="cb-btn cb-btn-secondary" data-action="install" hidden>Install Game</button>
+          </div>
+        </div>
+
+        <p class="cb-control-hint">WASD / Arrows Move · Click / Space Fire · Shift Dash · 1–3 Weapons · P Pause</p>
+      </div>
+
+      <!-- PLAYING HUD -->
+      <div class="cb-layer cb-hud" data-layer="hud" hidden>
+        <div class="cb-hud-top">
+          <div class="cb-hud-cluster" aria-label="Rover vitals">
+            <div class="cb-hull-wrap">
+              <span class="cb-metric-kicker" data-ref="hullLabel">HULL 5/5 · INTACT</span>
+              <div class="cb-hull-row" data-ref="hullRow"></div>
+            </div>
+            <div class="cb-energy-wrap">
+              <span class="cb-metric-kicker" data-ref="energyLabel">CAP 100</span>
+              <div class="cb-energy-track" aria-hidden="true">
+                <div class="cb-energy-fill" data-ref="energyFill"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cb-hud-cluster" aria-label="Run telemetry">
+            <div class="cb-metric">
+              <span class="cb-metric-kicker">WAVE</span>
+              <span class="cb-metric-val" data-ref="waveVal">1</span>
+            </div>
+            <div class="cb-metric">
+              <span class="cb-metric-kicker">SCORE</span>
+              <span class="cb-metric-val" data-ref="scoreVal">0</span>
+            </div>
+            <div class="cb-metric">
+              <span class="cb-metric-kicker">COMBO</span>
+              <span class="cb-metric-val is-combo" data-ref="comboVal">x1</span>
+            </div>
+          </div>
+
+          <div class="cb-hud-utils">
+            <button type="button" class="cb-icon-btn" data-action="mute" aria-label="Mute sound" aria-pressed="false" title="Mute [M]" tabindex="-1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path data-ref="soundWaves" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"></path>
+              </svg>
+            </button>
+            <button type="button" class="cb-icon-btn" data-action="pause" aria-label="Pause game" title="Pause [P]" tabindex="-1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16"></rect>
+                <rect x="14" y="4" width="4" height="16"></rect>
+              </svg>
+            </button>
+            <button type="button" class="cb-icon-btn" data-action="restart" aria-label="Restart run" title="Restart [R]" tabindex="-1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                <path d="M3 3v5h5"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="cb-hud-bottom">
+          <div class="cb-weapon-dock" role="group" aria-label="Weapon loadout">
+            ${weaponButtonsHtml}
+          </div>
+        </div>
+      </div>
+
+      <!-- MOBILE TOUCH CONTROLS -->
+      <div class="cb-touch-pad" data-layer="touch" hidden>
+        <div class="cb-dpad" aria-label="Movement controls">
+          <span></span>
+          <button type="button" class="cb-touch-btn" data-touch="up" aria-label="Move up" tabindex="-1">▲</button>
+          <span></span>
+          <button type="button" class="cb-touch-btn" data-touch="left" aria-label="Move left" tabindex="-1">◀</button>
+          <button type="button" class="cb-touch-btn" data-touch="down" aria-label="Move down" tabindex="-1">▼</button>
+          <button type="button" class="cb-touch-btn" data-touch="right" aria-label="Move right" tabindex="-1">▶</button>
+        </div>
+        <div class="cb-touch-actions">
+          <button type="button" class="cb-touch-btn cb-touch-btn-wide" data-touch="dash" aria-label="Dash" tabindex="-1">DASH</button>
+          <button type="button" class="cb-touch-btn cb-touch-btn-wide" data-touch="fire" aria-label="Fire weapon" tabindex="-1">FIRE</button>
+        </div>
+      </div>
+
+      <!-- PAUSE MODAL -->
+      <div class="cb-layer cb-modal-backdrop" data-layer="pause" hidden role="dialog" aria-modal="true" aria-labelledby="cbPauseHeading">
+        <div class="cb-modal-card">
+          <div class="cb-modal-header">
+            <span class="cb-modal-kicker">Paused</span>
+            <h3 class="cb-modal-title" id="cbPauseHeading">Arena Paused</h3>
+            <p class="cb-modal-sub">Resume right where you left off or reset the run.</p>
+          </div>
+          <div class="cb-stat-grid">
+            <div class="cb-stat-tile">
+              <span class="cb-stat-tile-label">Wave</span>
+              <span class="cb-stat-tile-val" data-ref="pauseWave">1</span>
+            </div>
+            <div class="cb-stat-tile">
+              <span class="cb-stat-tile-label">Score</span>
+              <span class="cb-stat-tile-val" data-ref="pauseScore">0</span>
+            </div>
+            <div class="cb-stat-tile">
+              <span class="cb-stat-tile-label">Hull</span>
+              <span class="cb-stat-tile-val" data-ref="pauseHull">5/5</span>
+            </div>
+          </div>
+          <div class="cb-modal-actions">
+            <button type="button" class="cb-btn cb-btn-primary" data-action="resume">Resume</button>
+            <button type="button" class="cb-btn cb-btn-secondary" data-action="restart">Restart</button>
+            <button type="button" class="cb-btn cb-btn-secondary" data-action="title">Title</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GAME OVER / VICTORY MODAL -->
+      <div class="cb-layer cb-modal-backdrop" data-layer="gameover" hidden role="dialog" aria-modal="true" aria-labelledby="cbEndHeading">
+        <div class="cb-modal-card">
+          <div class="cb-modal-header">
+            <span class="cb-modal-kicker" data-ref="endKicker">Run Complete</span>
+            <h3 class="cb-modal-title" id="cbEndHeading" data-ref="endTitle">Hull Breached</h3>
+            <p class="cb-modal-sub" data-ref="endSub">Your rover was overwhelmed in the drafting arena.</p>
+          </div>
+          <div class="cb-stat-grid">
+            <div class="cb-stat-tile">
+              <span class="cb-stat-tile-label" data-ref="endStat1Label">Score / Best</span>
+              <span class="cb-stat-tile-val" data-ref="endStat1Val">0 / 0</span>
+            </div>
+            <div class="cb-stat-tile">
+              <span class="cb-stat-tile-label" data-ref="endStat2Label">Wave Reached</span>
+              <span class="cb-stat-tile-val" data-ref="endStat2Val">1</span>
+            </div>
+            <div class="cb-stat-tile">
+              <span class="cb-stat-tile-label" data-ref="endStat3Label">Nodes / Kills</span>
+              <span class="cb-stat-tile-val" data-ref="endStat3Val">0 / 0</span>
+            </div>
+          </div>
+          <div class="cb-modal-actions">
+            <button type="button" class="cb-btn cb-btn-primary" data-action="play-again" data-start="true">Try Again</button>
+            <button type="button" class="cb-btn cb-btn-secondary" data-action="endless" hidden>Continue Endless</button>
+            <button type="button" class="cb-btn cb-btn-secondary" data-action="title">Title</button>
+            ${
+              mode === 'fullscreen'
+                ? `<a href="/main" class="cb-btn cb-btn-secondary">Portfolio</a>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>
+      <!-- IOS INSTALL GUIDE MODAL -->
+      <div class="cb-layer cb-modal-backdrop" data-layer="ios-install" hidden role="dialog" aria-modal="true" aria-labelledby="cbIosHeading">
+        <div class="cb-modal-card">
+          <div class="cb-modal-header">
+            <span class="cb-modal-kicker">Play Offline</span>
+            <h3 class="cb-modal-title" id="cbIosHeading">Add to Home Screen</h3>
+            <p class="cb-modal-sub">Install Circuit Breaker on your iPhone or iPad to launch full-screen anytime without an internet connection.</p>
+          </div>
+          <ol class="cb-ios-steps">
+            <li>Tap the <strong>Share</strong> button in Safari's toolbar.</li>
+            <li>Scroll down and choose <strong>Add to Home Screen</strong>.</li>
+            <li>Tap <strong>Add</strong> to save Circuit Breaker for offline play.</li>
+          </ol>
+          <div class="cb-modal-actions">
+            <button type="button" class="cb-btn cb-btn-primary" data-action="close-ios-install">Got It</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- OFFLINE CONNECTIVITY INDICATOR (Shown only while offline) -->
+      <div class="cb-offline-banner" data-ref="offlineBanner" role="status" aria-live="polite" hidden>
+        <span class="cb-offline-dot" aria-hidden="true"></span>
+        <span>Offline Mode · Playing from local cache</span>
+      </div>
+    </div>
+  `;
+}
+
+export function mountCircuitBreaker(container, options = {}) {
+  if (!container) return null;
+  const mode = options.mode === 'fullscreen' ? 'fullscreen' : 'embedded';
+
+  container.innerHTML = buildShellMarkup(mode);
+  const root = container.querySelector('.cb-root');
+  const canvas = root.querySelector('.cb-canvas');
+  const ctx = canvas.getContext('2d');
+
+  const layerTitle = root.querySelector('[data-layer="title"]');
+  const layerHud = root.querySelector('[data-layer="hud"]');
+  const layerTouch = root.querySelector('[data-layer="touch"]');
+  const layerPause = root.querySelector('[data-layer="pause"]');
+  const layerGameover = root.querySelector('[data-layer="gameover"]');
+  const layerIosInstall = root.querySelector('[data-layer="ios-install"]');
+
+  const refs = {
+    titleBest: root.querySelector('[data-ref="titleBest"]'),
+    titleOfflineSep: root.querySelector('[data-ref="titleOfflineSep"]'),
+    titleOffline: root.querySelector('[data-ref="titleOffline"]'),
+    offlineBanner: root.querySelector('[data-ref="offlineBanner"]'),
+    hullLabel: root.querySelector('[data-ref="hullLabel"]'),
+    hullRow: root.querySelector('[data-ref="hullRow"]'),
+    energyLabel: root.querySelector('[data-ref="energyLabel"]'),
+    energyFill: root.querySelector('[data-ref="energyFill"]'),
+    waveVal: root.querySelector('[data-ref="waveVal"]'),
+    scoreVal: root.querySelector('[data-ref="scoreVal"]'),
+    comboVal: root.querySelector('[data-ref="comboVal"]'),
+    soundWaves: root.querySelector('[data-ref="soundWaves"]'),
+    pauseWave: root.querySelector('[data-ref="pauseWave"]'),
+    pauseScore: root.querySelector('[data-ref="pauseScore"]'),
+    pauseHull: root.querySelector('[data-ref="pauseHull"]'),
+    endKicker: root.querySelector('[data-ref="endKicker"]'),
+    endTitle: root.querySelector('[data-ref="endTitle"]'),
+    endSub: root.querySelector('[data-ref="endSub"]'),
+    endStat1Label: root.querySelector('[data-ref="endStat1Label"]'),
+    endStat1Val: root.querySelector('[data-ref="endStat1Val"]'),
+    endStat2Label: root.querySelector('[data-ref="endStat2Label"]'),
+    endStat2Val: root.querySelector('[data-ref="endStat2Val"]'),
+    endStat3Label: root.querySelector('[data-ref="endStat3Label"]'),
+    endStat3Val: root.querySelector('[data-ref="endStat3Val"]'),
+  };
+
+  const muteBtn = root.querySelector('[data-action="mute"]');
+  const installBtn = root.querySelector('[data-action="install"]');
+  const closeIosBtn = root.querySelector('[data-action="close-ios-install"]');
+  const playAgainBtn = root.querySelector('[data-action="play-again"]');
+  const endlessBtn = root.querySelector('[data-action="endless"]');
+  const diffButtons = Array.from(root.querySelectorAll('.cb-diff-btn'));
+  const weaponButtons = Array.from(root.querySelectorAll('.cb-weapon-slot'));
+
+  const audio = createGameAudio();
+  const state = createGameState({
+    difficulty: 'standard',
+    bestScore: readStoredNumber(STORAGE_BEST_SCORE),
+    bestWave: readStoredNumber(STORAGE_BEST_WAVE),
+  });
+
+  // Live canvas metrics updated via ResizeObserver
+  let cssWidth = 900;
+  let cssHeight = 540;
+  let lastViewportTransform = { scale: 1, offsetX: 0, offsetY: 0 };
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    cssWidth = Math.max(1, Math.round(rect.width));
+    cssHeight = Math.max(1, Math.round(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const nextW = Math.round(cssWidth * dpr);
+    const nextH = Math.round(cssHeight * dpr);
+    if (canvas.width !== nextW || canvas.height !== nextH) {
+      canvas.width = nextW;
+      canvas.height = nextH;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function screenToWorld(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const localX = clientX - rect.left;
+    const localY = clientY - rect.top;
+    const scale = lastViewportTransform.scale || Math.min(rect.width / WORLD_W, rect.height / WORLD_H) || 1;
+    const offsetX = lastViewportTransform.offsetX;
+    const offsetY = lastViewportTransform.offsetY;
+    return {
+      x: (localX - offsetX) / scale,
+      y: (localY - offsetY) / scale,
+    };
+  }
+
+  const resizeObserver = new ResizeObserver(() => resizeCanvas());
+  resizeObserver.observe(canvas);
+  resizeCanvas();
+
+  // Unified input hub (continuous held + edge-triggered justPressed)
+  const keysPressed = new Set();
+  const touchHeld = { up: false, down: false, left: false, right: false, fire: false };
+  const inputState = {
+    pointerActive: false,
+    pointerX: WORLD_W * 0.5,
+    pointerY: WORLD_H * 0.5,
+    mouseDown: false,
+    fireJustPressed: false,
+    dashJustPressed: false,
+    pendingWeaponId: null,
+  };
+
+  function clearInputs() {
+    keysPressed.clear();
+    inputState.mouseDown = false;
+    inputState.fireJustPressed = false;
+    inputState.dashJustPressed = false;
+    touchHeld.up = false;
+    touchHeld.down = false;
+    touchHeld.left = false;
+    touchHeld.right = false;
+    touchHeld.fire = false;
+  }
+
+  // Last HUD values cache to avoid redundant DOM writes at 60Hz
+  const hudCache = {
+    phase: null,
+    hull: -1,
+    maxHull: -1,
+    energy: -1,
+    wave: -1,
+    score: -1,
+    combo: -1,
+    weaponId: null,
+    bestScore: -1,
+    bestWave: -1,
+    lowScatter: null,
+    lowRail: null,
+  };
+
+  function syncMuteUI() {
+    const isMuted = audio.isMuted();
+    muteBtn.setAttribute('aria-pressed', String(isMuted));
+    muteBtn.setAttribute('aria-label', isMuted ? 'Unmute sound' : 'Mute sound');
+    if (refs.soundWaves) {
+      refs.soundWaves.style.opacity = isMuted ? '0.18' : '1';
+    }
+  }
+
+  function syncBodyState(phase) {
+    const mapped = phase === 'defeat_beat' ? 'playing' : phase;
+    root.dataset.phase = mapped;
+    if (mode === 'fullscreen') {
+      document.body.dataset.state = mapped;
+    } else if (mapped !== 'title' || !document.body.dataset.state) {
+      document.body.dataset.state = mapped;
+    }
+  }
+
+  function syncPhaseLayers() {
+    const phase = state.phase;
+    const uiPhase = phase === 'defeat_beat' ? 'playing' : phase;
+    syncBodyState(phase);
+
+    layerTitle.hidden = uiPhase !== 'title';
+    layerHud.hidden = uiPhase !== 'playing';
+    layerTouch.hidden = uiPhase !== 'playing';
+    layerPause.hidden = uiPhase !== 'paused';
+    layerGameover.hidden = uiPhase !== 'gameover';
+
+    if (uiPhase === 'title') {
+      refs.titleBest.textContent = `Best ${state.bestScore} · Wave ${state.bestWave}`;
+    } else if (uiPhase === 'paused') {
+      refs.pauseWave.textContent = String(state.wave);
+      refs.pauseScore.textContent = String(Math.round(state.score));
+      refs.pauseHull.textContent = `${state.player.hull}/${state.player.maxHull}`;
+    } else if (uiPhase === 'gameover' && state.endSnapshot) {
+      const snap = state.endSnapshot;
+      const isWin = snap.outcome === 'victory';
+      refs.endKicker.textContent = isWin ? 'Sector Cleared' : 'Game Over';
+      refs.endKicker.className = `cb-modal-kicker ${isWin ? 'is-victory' : 'is-defeat'}`;
+      refs.endTitle.textContent = isWin ? 'Blueprint Secured' : 'Hull Breached';
+      refs.endSub.textContent = isWin
+        ? `Cleared all 5 waves in ${snap.clearTime}s with ${snap.hullRemaining}/${snap.maxHull} hull remaining.`
+        : `Reached Wave ${snap.wave} and eliminated ${snap.kills} hostile units.`;
+
+      if (isWin) {
+        refs.endStat1Label.textContent = 'Score / Best';
+        refs.endStat1Val.textContent = `${snap.score} / ${snap.bestScore}`;
+        refs.endStat2Label.textContent = 'Clear Time';
+        refs.endStat2Val.textContent = `${snap.clearTime}s`;
+        refs.endStat3Label.textContent = 'Hull Left';
+        refs.endStat3Val.textContent = `${snap.hullRemaining}/${snap.maxHull}`;
+        playAgainBtn.textContent = 'Play Again';
+        endlessBtn.hidden = false;
+      } else {
+        refs.endStat1Label.textContent = 'Score / Best';
+        refs.endStat1Val.textContent = `${snap.score} / ${snap.bestScore}`;
+        refs.endStat2Label.textContent = 'Wave Reached';
+        refs.endStat2Val.textContent = String(snap.wave);
+        refs.endStat3Label.textContent = 'Nodes / Kills';
+        refs.endStat3Val.textContent = `${snap.nodesCollected} / ${snap.kills}`;
+        playAgainBtn.textContent = 'Try Again';
+        endlessBtn.hidden = true;
+      }
+    }
+  }
+
+  function syncHud() {
+    const p = state.player;
+    const roundedScore = Math.round(state.score);
+    const roundedEnergy = Math.round(p.energy);
+
+    if (hudCache.phase !== state.phase) {
+      hudCache.phase = state.phase;
+      syncPhaseLayers();
+    }
+
+    if (state.bestScore > hudCache.bestScore) {
+      hudCache.bestScore = state.bestScore;
+      writeStoredNumber(STORAGE_BEST_SCORE, state.bestScore);
+      refs.titleBest.textContent = `Best ${state.bestScore} · Wave ${state.bestWave}`;
+    }
+    if (state.bestWave > hudCache.bestWave) {
+      hudCache.bestWave = state.bestWave;
+      writeStoredNumber(STORAGE_BEST_WAVE, state.bestWave);
+      refs.titleBest.textContent = `Best ${state.bestScore} · Wave ${state.bestWave}`;
+    }
+
+    if (hudCache.hull !== p.hull || hudCache.maxHull !== p.maxHull) {
+      hudCache.hull = p.hull;
+      hudCache.maxHull = p.maxHull;
+      const statusText = p.hull <= 1 ? 'CRITICAL' : p.hull <= 2 ? 'DAMAGED' : 'INTACT';
+      refs.hullLabel.textContent = `HULL ${p.hull}/${p.maxHull} · ${statusText}`;
+      let pips = '';
+      for (let i = 0; i < p.maxHull; i++) {
+        if (i < p.hull) {
+          pips += hullSocketSvg(p.hull <= 2 ? 'cracked' : 'full');
+        } else {
+          pips += hullSocketSvg('empty');
+        }
+      }
+      refs.hullRow.innerHTML = pips;
+    }
+
+    if (hudCache.energy !== roundedEnergy) {
+      hudCache.energy = roundedEnergy;
+      refs.energyLabel.textContent = `CAP ${roundedEnergy}`;
+      refs.energyFill.style.transform = `scaleX(${Math.max(0, Math.min(1, p.energy / p.maxEnergy))})`;
+    }
+
+    if (hudCache.wave !== state.wave) {
+      hudCache.wave = state.wave;
+      refs.waveVal.textContent = String(state.wave);
+    }
+
+    if (hudCache.score !== roundedScore) {
+      hudCache.score = roundedScore;
+      refs.scoreVal.textContent = String(roundedScore);
+    }
+
+    if (hudCache.combo !== state.combo) {
+      hudCache.combo = state.combo;
+      refs.comboVal.textContent = `x${state.combo}`;
+    }
+
+    const lowScatter = p.energy < WEAPONS.scatter.energyCost;
+    const lowRail = p.energy < WEAPONS.rail.energyCost;
+    if (hudCache.weaponId !== p.weaponId || hudCache.lowScatter !== lowScatter || hudCache.lowRail !== lowRail) {
+      hudCache.weaponId = p.weaponId;
+      hudCache.lowScatter = lowScatter;
+      hudCache.lowRail = lowRail;
+      weaponButtons.forEach((btn) => {
+        const wId = btn.dataset.weapon;
+        btn.setAttribute('aria-pressed', String(wId === p.weaponId));
+        btn.classList.toggle('is-low', (wId === 'scatter' && lowScatter) || (wId === 'rail' && lowRail));
+      });
+    }
+  }
+
+  function handleStartGame(e) {
+    if (e?.currentTarget?.blur) e.currentTarget.blur();
+    audio.unlock();
+    clearInputs();
+    startRun(state, state.difficulty);
+    hudCache.phase = null;
+    hudCache.hull = -1;
+    syncHud();
+    canvas.focus({ preventScroll: true });
+  }
+
+  function handleTogglePause(e) {
+    if (e?.currentTarget?.blur) e.currentTarget.blur();
+    if (state.phase !== 'playing' && state.phase !== 'paused') return;
+    clearInputs();
+    togglePause(state);
+    hudCache.phase = null;
+    syncHud();
+    if (state.phase === 'playing') {
+      canvas.focus({ preventScroll: true });
+    }
+  }
+
+  function handleRestart(e) {
+    if (e?.currentTarget?.blur) e.currentTarget.blur();
+    handleStartGame();
+  }
+
+  function handleReturnTitle(e) {
+    if (e?.currentTarget?.blur) e.currentTarget.blur();
+    clearInputs();
+    returnToTitle(state);
+    hudCache.phase = null;
+    syncHud();
+  }
+
+  function handleContinueEndless(e) {
+    if (e?.currentTarget?.blur) e.currentTarget.blur();
+    audio.unlock();
+    clearInputs();
+    if (continueEndless(state)) {
+      hudCache.phase = null;
+      syncHud();
+      canvas.focus({ preventScroll: true });
+    }
+  }
+
+  // Wire UI buttons
+  root.querySelectorAll('[data-start="true"]').forEach((btn) => {
+    btn.addEventListener('click', handleStartGame);
+  });
+
+  diffButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.difficulty;
+      if (!DIFFICULTIES[next]) return;
+      state.difficulty = next;
+      diffButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.difficulty === next)));
+    });
+  });
+
+  weaponButtons.forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      selectWeapon(state, btn.dataset.weapon);
+      syncHud();
+      canvas.focus({ preventScroll: true });
+    });
+  });
+
+  root.querySelector('[data-action="pause"]')?.addEventListener('click', handleTogglePause);
+  root.querySelector('[data-action="resume"]')?.addEventListener('click', handleTogglePause);
+  root.querySelectorAll('[data-action="restart"]').forEach((btn) => btn.addEventListener('click', handleRestart));
+  root.querySelectorAll('[data-action="title"]').forEach((btn) => btn.addEventListener('click', handleReturnTitle));
+  endlessBtn?.addEventListener('click', handleContinueEndless);
+  muteBtn?.addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    audio.toggleMute();
+    syncMuteUI();
+    if (state.phase === 'playing') canvas.focus({ preventScroll: true });
+  });
+
+  function closeIosModal() {
+    if (layerIosInstall) layerIosInstall.hidden = true;
+  }
+
+  closeIosBtn?.addEventListener('click', closeIosModal);
+  layerIosInstall?.addEventListener('click', (e) => {
+    if (e.target === layerIosInstall) closeIosModal();
+  });
+
+  // Offline Service Worker + PWA Install UI synchronization
+  let latestOfflineStatus = null;
+  function syncOfflineUI(status) {
+    latestOfflineStatus = status;
+    const isOffline = !status.online;
+    if (refs.offlineBanner) {
+      refs.offlineBanner.hidden = !isOffline;
+    }
+    if (refs.titleOffline && refs.titleOfflineSep) {
+      if (isOffline) {
+        refs.titleOffline.textContent = 'Offline mode';
+        refs.titleOffline.className = 'cb-title-offline is-offline';
+        refs.titleOffline.hidden = false;
+        refs.titleOfflineSep.hidden = false;
+      } else if (status.offlineReady) {
+        refs.titleOffline.textContent = 'Offline ready';
+        refs.titleOffline.className = 'cb-title-offline is-ready';
+        refs.titleOffline.hidden = false;
+        refs.titleOfflineSep.hidden = false;
+      } else if (status.swSupported) {
+        refs.titleOffline.textContent = 'Caching offline…';
+        refs.titleOffline.className = 'cb-title-offline';
+        refs.titleOffline.hidden = false;
+        refs.titleOfflineSep.hidden = false;
+      } else {
+        refs.titleOffline.hidden = true;
+        refs.titleOfflineSep.hidden = true;
+      }
+    }
+    if (installBtn) {
+      if (status.isInstalled) {
+        installBtn.hidden = true;
+      } else if (status.isInstallable) {
+        installBtn.textContent = 'Install Game';
+        installBtn.hidden = false;
+      } else if (status.isIOS) {
+        installBtn.textContent = 'Install on iOS';
+        installBtn.hidden = false;
+      } else {
+        installBtn.hidden = true;
+      }
+    }
+  }
+
+  const offline = initOfflineSupport(syncOfflineUI);
+
+  installBtn?.addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    if (latestOfflineStatus?.isInstallable) {
+      offline.promptInstall();
+    } else if (latestOfflineStatus?.isIOS && layerIosInstall) {
+      layerIosInstall.hidden = false;
+    }
+  });
+
+  // Canvas pointer aiming & firing
+  canvas.addEventListener('pointermove', (e) => {
+    const world = screenToWorld(e.clientX, e.clientY);
+    inputState.pointerActive = true;
+    inputState.pointerX = world.x;
+    inputState.pointerY = world.y;
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    audio.unlock();
+    if (state.phase !== 'playing') return;
+    canvas.focus({ preventScroll: true });
+    const world = screenToWorld(e.clientX, e.clientY);
+    inputState.pointerActive = true;
+    inputState.pointerX = world.x;
+    inputState.pointerY = world.y;
+    if (e.button === 2) {
+      inputState.dashJustPressed = true;
+    } else {
+      inputState.mouseDown = true;
+      inputState.fireJustPressed = true;
+    }
+  });
+
+  window.addEventListener('pointerup', () => {
+    inputState.mouseDown = false;
+  });
+
+  canvas.addEventListener('contextmenu', (e) => {
+    if (state.phase === 'playing') e.preventDefault();
+  });
+
+  // Mobile touch buttons
+  root.querySelectorAll('[data-touch]').forEach((btn) => {
+    const key = btn.dataset.touch;
+    const onDown = (e) => {
+      e.preventDefault();
+      audio.unlock();
+      btn.classList.add('is-active');
+      if (key === 'dash') {
+        inputState.dashJustPressed = true;
+      } else {
+        touchHeld[key] = true;
+        if (key === 'fire') inputState.fireJustPressed = true;
+      }
+    };
+    const onUp = (e) => {
+      e.preventDefault();
+      btn.classList.remove('is-active');
+      if (key !== 'dash') touchHeld[key] = false;
+    };
+    btn.addEventListener('pointerdown', onDown);
+    btn.addEventListener('pointerup', onUp);
+    btn.addEventListener('pointerleave', onUp);
+    btn.addEventListener('pointercancel', onUp);
+  });
+
+  // Keyboard listener on window with focus/form safety
+  function isTypingInForm(target) {
+    if (!target) return false;
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  }
+
+  function onKeyDown(e) {
+    if (isTypingInForm(e.target)) return;
+    const code = e.code;
+
+    if (layerIosInstall && !layerIosInstall.hidden) {
+      if (code === 'Escape') {
+        e.preventDefault();
+        closeIosModal();
+      }
+      return;
+    }
+
+    // Title screen Enter/Space start handshake (always active in fullscreen; in embedded, when focus is inside game or Enter/Space pressed on canvas/root)
+    if (state.phase === 'title') {
+      const canStartByKey = mode === 'fullscreen' || root.contains(document.activeElement);
+      if (canStartByKey && (code === 'Enter' || code === 'Space')) {
+        e.preventDefault();
+        handleStartGame();
+        return;
+      }
+    }
+
+    // Pause / Resume
+    if ((code === 'Escape' || code === 'KeyP') && (state.phase === 'playing' || state.phase === 'paused')) {
+      e.preventDefault();
+      handleTogglePause();
+      return;
+    }
+
+    // Quick mute & restart during active or paused runs
+    if (state.phase === 'playing' || state.phase === 'paused') {
+      if (code === 'KeyM') {
+        audio.toggleMute();
+        syncMuteUI();
+        return;
+      }
+      if (code === 'KeyR' && !e.repeat) {
+        e.preventDefault();
+        handleRestart();
+        return;
+      }
+    }
+
+    // Active play controls
+    if (state.phase === 'playing') {
+      if (
+        code === 'ArrowUp' ||
+        code === 'ArrowDown' ||
+        code === 'ArrowLeft' ||
+        code === 'ArrowRight' ||
+        code === 'Space'
+      ) {
+        e.preventDefault();
+      }
+      if (!e.repeat) {
+        if (code === 'Space' || code === 'KeyJ') inputState.fireJustPressed = true;
+        if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyK') inputState.dashJustPressed = true;
+        if (code === 'Digit1') inputState.pendingWeaponId = 'pulse';
+        if (code === 'Digit2') inputState.pendingWeaponId = 'scatter';
+        if (code === 'Digit3') inputState.pendingWeaponId = 'rail';
+      }
+      keysPressed.add(code);
+    }
+  }
+
+  function onKeyUp(e) {
+    keysPressed.delete(e.code);
+  }
+
+  function onBlurOrHidden() {
+    clearInputs();
+  }
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlurOrHidden);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearInputs();
+  });
+
+  // Main simulation & rendering loop with visibility & compositor hygiene
+  let timerId = 0;
+  let rafId = 0;
+  let lastTs = 0;
+  let destroyed = false;
+  let isVisible = true;
+  let needsStaticRedraw = true;
+
+  let visibilityObserver = null;
+  if (mode === 'embedded' && typeof IntersectionObserver !== 'undefined') {
+    visibilityObserver = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries.some((entry) => entry.isIntersecting);
+        if (isVisible) needsStaticRedraw = true;
+      },
+      { threshold: 0.05 }
+    );
+    visibilityObserver.observe(root);
+  }
+
+  function scheduleNext(delayMs) {
+    if (destroyed) return;
+    if (delayMs > 0) {
+      timerId = window.setTimeout(() => {
+        if (!destroyed) rafId = requestAnimationFrame(frame);
+      }, delayMs);
+    } else {
+      rafId = requestAnimationFrame(frame);
+    }
+  }
+
+  function frame(ts) {
+    if (destroyed) return;
+    if (!lastTs) lastTs = ts;
+    const rawDt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+    lastTs = ts;
+
+    // Skip simulation/rendering when embedded arcade is offscreen and not actively playing
+    if (mode === 'embedded' && !isVisible && state.phase !== 'playing') {
+      scheduleNext(180);
+      return;
+    }
+
+    // On paused or gameover modal states, avoid repainting static canvas 60x/sec
+    if (state.phase === 'paused' || state.phase === 'gameover') {
+      if (needsStaticRedraw) {
+        const xform = renderGame(ctx, state, cssWidth, cssHeight, null);
+        if (xform) lastViewportTransform = xform;
+        needsStaticRedraw = false;
+      }
+      scheduleNext(140);
+      return;
+    }
+
+    needsStaticRedraw = true;
+
+    const frameInput = {
+      up: keysPressed.has('KeyW') || keysPressed.has('ArrowUp') || touchHeld.up,
+      down: keysPressed.has('KeyS') || keysPressed.has('ArrowDown') || touchHeld.down,
+      left: keysPressed.has('KeyA') || keysPressed.has('ArrowLeft') || touchHeld.left,
+      right: keysPressed.has('KeyD') || keysPressed.has('ArrowRight') || touchHeld.right,
+      fireHeld: inputState.mouseDown || keysPressed.has('Space') || keysPressed.has('KeyJ') || touchHeld.fire,
+      fireJustPressed: inputState.fireJustPressed,
+      dashJustPressed: inputState.dashJustPressed,
+      pointerActive: inputState.pointerActive,
+      pointerX: inputState.pointerX,
+      pointerY: inputState.pointerY,
+      weaponId: inputState.pendingWeaponId,
+    };
+
+    // Consume single-frame edge flags
+    inputState.fireJustPressed = false;
+    inputState.dashJustPressed = false;
+    inputState.pendingWeaponId = null;
+
+    const t0 = performance.now();
+    const events = stepSimulation(state, rawDt, frameInput);
+    for (let i = 0; i < events.length; i++) {
+      audio.playEvent(events[i]);
+    }
+
+    syncHud();
+    const xform = renderGame(ctx, state, cssWidth, cssHeight, frameInput);
+    if (xform) lastViewportTransform = xform;
+    const renderMs = performance.now() - t0;
+
+    // Gentle 25fps ambient drift on title screen; full 60Hz when playing, yielding briefly if software-rendered
+    scheduleNext(state.phase === 'title' ? 40 : renderMs > 5 ? 16 : 0);
+  }
+
+  syncMuteUI();
+  syncHud();
+  initRendererAssets(() => {
+    needsStaticRedraw = true;
+  });
+
+  // Support ?autostart=1 query parameter for instant play & reliable testing
+  const params = new URLSearchParams(window.location.search);
+  if (options.autostart || (mode === 'fullscreen' && params.get('autostart') === '1')) {
+    startRun(state, state.difficulty);
+    hudCache.phase = null;
+    syncHud();
+  }
+
+  rafId = requestAnimationFrame(frame);
+
+  return {
+    state,
+    start: handleStartGame,
+    destroy() {
+      destroyed = true;
+      cancelAnimationFrame(rafId);
+      clearTimeout(timerId);
+      resizeObserver.disconnect();
+      visibilityObserver?.disconnect();
+      offline.destroy();
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlurOrHidden);
+    },
+  };
+}
