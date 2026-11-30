@@ -133,6 +133,10 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
   gap: 0.45rem;
   flex-wrap: wrap;
   justify-content: flex-end;
+  padding: 0.34rem 0.72rem;
+  border-radius: 7px;
+  background: rgba(12, 17, 23, 0.8);
+  border: 1px solid rgba(244, 239, 233, 0.12);
 }
 
 .cb-title-best,
@@ -158,8 +162,12 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
   max-width: 440px;
   display: flex;
   flex-direction: column;
-  gap: 1.35rem;
+  gap: 1.2rem;
   margin: auto 0;
+}
+
+.cb-root.cb-mode-embedded .cb-title-body {
+  gap: 0.95rem;
 }
 
 .cb-title-emblem {
@@ -210,6 +218,60 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
   background: var(--cb-panel-solid);
   color: var(--cb-ink);
   box-shadow: inset 0 0 0 1px var(--cb-line-strong);
+}
+
+.cb-title-controls-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.cb-beat-pill {
+  pointer-events: auto;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-height: 36px;
+  padding: 0.44rem 0.85rem;
+  border-radius: 8px;
+  background: rgba(12, 17, 23, 0.88);
+  border: 1px solid var(--cb-line-strong);
+  color: var(--cb-ink);
+  font-family: var(--cb-font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.cb-beat-pill svg {
+  width: 15px;
+  height: 15px;
+  color: var(--cb-amber);
+  flex-shrink: 0;
+}
+
+.cb-beat-pill:hover {
+  border-color: var(--cb-amber);
+  background: var(--cb-panel-solid);
+  transform: translateY(-1px);
+}
+
+.cb-beat-pill.is-off {
+  border-color: var(--cb-line);
+  color: var(--cb-muted);
+}
+
+.cb-beat-pill.is-off svg {
+  color: var(--cb-muted);
+}
+
+.cb-beat-pill:focus-visible {
+  outline: 2px solid var(--cb-amber);
+  outline-offset: 2px;
 }
 
 .cb-diff-btn:focus-visible {
@@ -420,6 +482,79 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
 .cb-icon-btn svg {
   width: 18px;
   height: 18px;
+}
+
+.cb-beat-btn {
+  appearance: none;
+  height: 38px;
+  padding: 0 0.68rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  border-radius: 8px;
+  background: var(--cb-panel);
+  border: 1px solid var(--cb-line-strong);
+  color: var(--cb-ink);
+  font-family: var(--cb-font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.cb-beat-btn svg {
+  width: 15px;
+  height: 15px;
+  color: var(--cb-amber);
+  flex-shrink: 0;
+}
+
+.cb-beat-btn:hover {
+  border-color: var(--cb-amber);
+  background: var(--cb-panel-solid);
+  transform: translateY(-1px);
+}
+
+.cb-beat-btn.is-off {
+  border-color: var(--cb-line);
+  color: var(--cb-muted);
+}
+
+.cb-beat-btn.is-off svg {
+  color: var(--cb-muted);
+}
+
+.cb-beat-btn:focus-visible {
+  outline: 2px solid var(--cb-amber);
+  outline-offset: 2px;
+}
+
+/* Crisp Wave Banner Overlay (non-blocking, top-center below HUD) */
+.cb-wave-banner {
+  position: absolute;
+  top: clamp(4.6rem, 9vh, 5.8rem);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.38rem 0.95rem;
+  border-radius: 8px;
+  background: rgba(12, 17, 23, 0.88);
+  border: 1px solid var(--cb-line-strong);
+  color: var(--cb-ink);
+  font-family: var(--cb-font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.cb-wave-banner[hidden] {
+  display: none !important;
 }
 
 /* Bottom Perimeter Weapon Loadout Dock */
@@ -820,6 +955,17 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
     width: 36px;
     height: 36px;
   }
+  .cb-beat-btn {
+    height: 36px;
+    padding: 0 0.5rem;
+  }
+  .cb-beat-btn-label {
+    display: none;
+  }
+  .cb-wave-banner {
+    top: 6.1rem;
+    font-size: 0.68rem;
+  }
   .cb-hull-row {
     gap: 0.2rem;
   }
@@ -974,6 +1120,16 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
   .cb-icon-btn {
     width: 34px;
     height: 34px;
+  }
+  .cb-beat-btn {
+    height: 34px;
+    padding: 0 0.52rem;
+    font-size: 0.64rem;
+  }
+  .cb-beat-pill {
+    min-height: 32px;
+    padding: 0.32rem 0.68rem;
+    font-size: 0.68rem;
   }
   .cb-weapon-role {
     display: none;

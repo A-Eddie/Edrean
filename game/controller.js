@@ -17,6 +17,7 @@ import {
 } from './engine.js';
 import { createGameAudio } from './audio.js';
 import { renderGame, initRendererAssets } from './renderer.js';
+import { createGameRenderer3D } from './renderer3d.js';
 import { initOfflineSupport } from './offline.js';
 
 const STORAGE_BEST_SCORE = 'cb_best_score_v1';
@@ -109,12 +110,22 @@ function buildShellMarkup(mode) {
           </svg>
 
           <p class="cb-title-desc">
-            Pilot a CNC-machined pulse rover across an industrial robotics test bay. Collect brass signal cores to multiply score and charge piercing rail lances.
+            Pilot a 3D CNC-machined pulse rover across an industrial robotics test bay with dynamic trending beats. Collect brass signal cores to charge piercing rail lances.
           </p>
 
-          <div class="cb-diff-group" role="group" aria-label="Difficulty">
-            <button type="button" class="cb-diff-btn" data-difficulty="standard" aria-pressed="true">Standard</button>
-            <button type="button" class="cb-diff-btn" data-difficulty="overclock" aria-pressed="false">Overclock (1.5x)</button>
+          <div class="cb-title-controls-row">
+            <div class="cb-diff-group" role="group" aria-label="Difficulty">
+              <button type="button" class="cb-diff-btn" data-difficulty="standard" aria-pressed="true">Standard</button>
+              <button type="button" class="cb-diff-btn" data-difficulty="overclock" aria-pressed="false">Overclock (1.5x)</button>
+            </div>
+            <button type="button" class="cb-beat-pill" data-action="beat" aria-label="Switch beat track" title="Switch Beat Track [B]">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 18V5l12-2v13"></path>
+                <circle cx="6" cy="18" r="3"></circle>
+                <circle cx="18" cy="16" r="3"></circle>
+              </svg>
+              <span data-ref="titleBeatLabel">Amapiano</span>
+            </button>
           </div>
 
           <div class="cb-title-actions">
@@ -128,7 +139,7 @@ function buildShellMarkup(mode) {
           </div>
         </div>
 
-        <p class="cb-control-hint">WASD / Arrows Move · Click / Space Fire · Shift Dash · 1–3 Weapons · P Pause</p>
+        <p class="cb-control-hint">WASD / Arrows Move · Click / Space Fire · Shift Dash · 1–3 Weapons · B Beats · P Pause</p>
       </div>
 
       <!-- PLAYING HUD -->
@@ -163,6 +174,14 @@ function buildShellMarkup(mode) {
           </div>
 
           <div class="cb-hud-utils">
+            <button type="button" class="cb-beat-btn" data-action="beat" aria-label="Switch beat track" title="Switch Beat Track [B]" tabindex="-1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 18V5l12-2v13"></path>
+                <circle cx="6" cy="18" r="3"></circle>
+                <circle cx="18" cy="16" r="3"></circle>
+              </svg>
+              <span class="cb-beat-btn-label" data-ref="hudBeatLabel">Amapiano</span>
+            </button>
             <button type="button" class="cb-icon-btn" data-action="mute" aria-label="Mute sound" aria-pressed="false" title="Mute [M]" tabindex="-1">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -183,6 +202,8 @@ function buildShellMarkup(mode) {
             </button>
           </div>
         </div>
+
+        <div class="cb-wave-banner" data-ref="waveBanner" role="status" aria-live="polite" hidden>WAVE 1 OF 5</div>
 
         <div class="cb-hud-bottom">
           <div class="cb-weapon-dock" role="group" aria-label="Weapon loadout">
@@ -306,7 +327,18 @@ export function mountCircuitBreaker(container, options = {}) {
   container.innerHTML = buildShellMarkup(mode);
   const root = container.querySelector('.cb-root');
   const canvas = root.querySelector('.cb-canvas');
-  const ctx = canvas.getContext('2d');
+
+  // Initialize Three.js 3D WebGL PBR Renderer (with clean Canvas2D fallback if WebGL is unavailable)
+  let renderer3d = null;
+  let ctx = null;
+  try {
+    renderer3d = createGameRenderer3D(canvas);
+    root.dataset.renderer = 'webgl3d';
+  } catch (err) {
+    console.warn('[Circuit Breaker] WebGL 3D renderer unavailable, falling back to 2D canvas:', err);
+    ctx = canvas.getContext('2d');
+    root.dataset.renderer = 'canvas2d';
+  }
 
   const layerTitle = root.querySelector('[data-layer="title"]');
   const layerHud = root.querySelector('[data-layer="hud"]');
@@ -319,6 +351,9 @@ export function mountCircuitBreaker(container, options = {}) {
     titleBest: root.querySelector('[data-ref="titleBest"]'),
     titleOfflineSep: root.querySelector('[data-ref="titleOfflineSep"]'),
     titleOffline: root.querySelector('[data-ref="titleOffline"]'),
+    titleBeatLabel: root.querySelector('[data-ref="titleBeatLabel"]'),
+    hudBeatLabel: root.querySelector('[data-ref="hudBeatLabel"]'),
+    waveBanner: root.querySelector('[data-ref="waveBanner"]'),
     offlineBanner: root.querySelector('[data-ref="offlineBanner"]'),
     hullLabel: root.querySelector('[data-ref="hullLabel"]'),
     hullRow: root.querySelector('[data-ref="hullRow"]'),
@@ -343,6 +378,7 @@ export function mountCircuitBreaker(container, options = {}) {
   };
 
   const muteBtn = root.querySelector('[data-action="mute"]');
+  const beatButtons = Array.from(root.querySelectorAll('[data-action="beat"]'));
   const installBtn = root.querySelector('[data-action="install"]');
   const closeIosBtn = root.querySelector('[data-action="close-ios-install"]');
   const playAgainBtn = root.querySelector('[data-action="play-again"]');
@@ -366,17 +402,24 @@ export function mountCircuitBreaker(container, options = {}) {
     const rect = canvas.getBoundingClientRect();
     cssWidth = Math.max(1, Math.round(rect.width));
     cssHeight = Math.max(1, Math.round(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const nextW = Math.round(cssWidth * dpr);
-    const nextH = Math.round(cssHeight * dpr);
-    if (canvas.width !== nextW || canvas.height !== nextH) {
-      canvas.width = nextW;
-      canvas.height = nextH;
+    if (renderer3d) {
+      renderer3d.resize(cssWidth, cssHeight);
+    } else if (ctx) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextW = Math.round(cssWidth * dpr);
+      const nextH = Math.round(cssHeight * dpr);
+      if (canvas.width !== nextW || canvas.height !== nextH) {
+        canvas.width = nextW;
+        canvas.height = nextH;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
   function screenToWorld(clientX, clientY) {
+    if (renderer3d) {
+      return renderer3d.screenToWorld(clientX, clientY);
+    }
     const rect = canvas.getBoundingClientRect();
     const localX = clientX - rect.left;
     const localY = clientY - rect.top;
@@ -432,7 +475,21 @@ export function mountCircuitBreaker(container, options = {}) {
     bestWave: -1,
     lowScatter: null,
     lowRail: null,
+    bannerText: '',
+    bannerVisible: false,
   };
+
+  function syncBeatUI() {
+    const track = audio.getBeatTrack();
+    const isOff = track.id === 'off';
+    if (refs.titleBeatLabel) refs.titleBeatLabel.textContent = track.shortName;
+    if (refs.hudBeatLabel) refs.hudBeatLabel.textContent = track.shortName;
+    beatButtons.forEach((btn) => {
+      btn.classList.toggle('is-off', isOff);
+      btn.setAttribute('aria-label', `Beat track: ${track.name}. Click to switch`);
+      btn.title = `${track.name} (${track.genre}) — Press [B] to switch`;
+    });
+  }
 
   function syncMuteUI() {
     const isMuted = audio.isMuted();
@@ -510,6 +567,22 @@ export function mountCircuitBreaker(container, options = {}) {
     if (hudCache.phase !== state.phase) {
       hudCache.phase = state.phase;
       syncPhaseLayers();
+    }
+
+    audio.syncGameState({
+      phase: state.phase,
+      wave: state.wave,
+      combo: state.combo,
+    });
+
+    if (refs.waveBanner) {
+      const showBanner = state.phase === 'playing' && state.waveBannerTimer > 0 && Boolean(state.waveBannerText);
+      if (hudCache.bannerVisible !== showBanner || hudCache.bannerText !== state.waveBannerText) {
+        hudCache.bannerVisible = showBanner;
+        hudCache.bannerText = state.waveBannerText;
+        refs.waveBanner.hidden = !showBanner;
+        if (showBanner) refs.waveBanner.textContent = state.waveBannerText;
+      }
     }
 
     if (state.bestScore > hudCache.bestScore) {
@@ -655,6 +728,16 @@ export function mountCircuitBreaker(container, options = {}) {
     syncMuteUI();
     if (state.phase === 'playing') canvas.focus({ preventScroll: true });
   });
+
+  function handleCycleBeat(e) {
+    if (e?.currentTarget?.blur) e.currentTarget.blur();
+    audio.unlock();
+    audio.cycleBeatTrack();
+    syncBeatUI();
+    if (state.phase === 'playing') canvas.focus({ preventScroll: true });
+  }
+
+  beatButtons.forEach((btn) => btn.addEventListener('click', handleCycleBeat));
 
   function closeIosModal() {
     if (layerIosInstall) layerIosInstall.hidden = true;
@@ -813,7 +896,16 @@ export function mountCircuitBreaker(container, options = {}) {
       return;
     }
 
-    // Quick mute & restart during active or paused runs
+    // Quick mute, beat switch & restart during title, active, or paused runs
+    if (code === 'KeyB' && !e.repeat) {
+      const canUseBeatKey = mode === 'fullscreen' || state.phase === 'playing' || root.contains(document.activeElement);
+      if (canUseBeatKey) {
+        e.preventDefault();
+        handleCycleBeat();
+        return;
+      }
+    }
+
     if (state.phase === 'playing' || state.phase === 'paused') {
       if (code === 'KeyM') {
         audio.toggleMute();
@@ -890,8 +982,19 @@ export function mountCircuitBreaker(container, options = {}) {
       timerId = window.setTimeout(() => {
         if (!destroyed) rafId = requestAnimationFrame(frame);
       }, delayMs);
+    } else if (renderer3d) {
+      rafId = renderer3d.afterDraw(frame);
     } else {
       rafId = requestAnimationFrame(frame);
+    }
+  }
+
+  function drawCurrentFrame(frameInput) {
+    if (renderer3d) {
+      renderer3d.render(state, frameInput);
+    } else if (ctx) {
+      const xform = renderGame(ctx, state, cssWidth, cssHeight, frameInput);
+      if (xform) lastViewportTransform = xform;
     }
   }
 
@@ -910,8 +1013,7 @@ export function mountCircuitBreaker(container, options = {}) {
     // On paused or gameover modal states, avoid repainting static canvas 60x/sec
     if (state.phase === 'paused' || state.phase === 'gameover') {
       if (needsStaticRedraw) {
-        const xform = renderGame(ctx, state, cssWidth, cssHeight, null);
-        if (xform) lastViewportTransform = xform;
+        drawCurrentFrame(null);
         needsStaticRedraw = false;
       }
       scheduleNext(140);
@@ -946,19 +1048,29 @@ export function mountCircuitBreaker(container, options = {}) {
     }
 
     syncHud();
-    const xform = renderGame(ctx, state, cssWidth, cssHeight, frameInput);
-    if (xform) lastViewportTransform = xform;
+    drawCurrentFrame(frameInput);
     const renderMs = performance.now() - t0;
 
-    // Gentle 25fps ambient drift on title screen; full 60Hz when playing, yielding briefly if software-rendered
-    scheduleNext(state.phase === 'title' ? 40 : renderMs > 5 ? 16 : 0);
+    // On WebGL 3D, always pace via fenceSync afterDraw on software GL (0ms delay), or full 60Hz on GPU
+    if (renderer3d) {
+      if (renderer3d.isSoftwareGl) {
+        scheduleNext(0);
+      } else {
+        scheduleNext(state.phase === 'title' ? 24 : 0);
+      }
+    } else {
+      scheduleNext(state.phase === 'title' ? 40 : renderMs > 5 ? 16 : 0);
+    }
   }
 
   syncMuteUI();
+  syncBeatUI();
   syncHud();
-  initRendererAssets(() => {
-    needsStaticRedraw = true;
-  });
+  if (!renderer3d) {
+    initRendererAssets(() => {
+      needsStaticRedraw = true;
+    });
+  }
 
   // Support ?autostart=1 query parameter for instant play & reliable testing
   const params = new URLSearchParams(window.location.search);
@@ -968,10 +1080,12 @@ export function mountCircuitBreaker(container, options = {}) {
     syncHud();
   }
 
+  drawCurrentFrame(null);
   rafId = requestAnimationFrame(frame);
 
   return {
     state,
+    audio,
     start: handleStartGame,
     destroy() {
       destroyed = true;
@@ -980,6 +1094,8 @@ export function mountCircuitBreaker(container, options = {}) {
       resizeObserver.disconnect();
       visibilityObserver?.disconnect();
       offline.destroy();
+      audio.destroy?.();
+      renderer3d?.dispose?.();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlurOrHidden);

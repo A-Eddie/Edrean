@@ -2,7 +2,7 @@
 // Precaches the complete game engine, photorealistic robotics bay assets, icons, and portfolio entry
 // so both /game and /main remain fully playable with zero internet connection.
 
-const CACHE_VERSION = 'cb-offline-v3';
+const CACHE_VERSION = 'cb-offline-v5';
 
 const PRECACHE_ASSETS = [
   '/game',
@@ -17,11 +17,30 @@ const PRECACHE_ASSETS = [
   '/icons/pwa-512x512.png',
   '/icons/pwa-maskable-512x512.png',
   '/icons/apple-touch-icon.png',
+  '/vendor/three/three.module.js',
+  '/vendor/three/three.core.js',
+  '/vendor/three/addons/environments/RoomEnvironment.js',
+  '/vendor/three/addons/geometries/RoundedBoxGeometry.js',
+  '/vendor/three/addons/postprocessing/EffectComposer.js',
+  '/vendor/three/addons/postprocessing/RenderPass.js',
+  '/vendor/three/addons/postprocessing/UnrealBloomPass.js',
+  '/vendor/three/addons/postprocessing/OutputPass.js',
+  '/vendor/three/addons/postprocessing/Pass.js',
+  '/vendor/three/addons/postprocessing/ShaderPass.js',
+  '/vendor/three/addons/postprocessing/MaskPass.js',
+  '/vendor/three/addons/shaders/CopyShader.js',
+  '/vendor/three/addons/shaders/LuminosityHighPassShader.js',
+  '/vendor/three/addons/shaders/OutputShader.js',
   '/game/game.css',
   '/game/engine.js',
   '/game/assets.js',
+  '/game/beats.js',
   '/game/audio.js',
+  '/game/coords3d.js',
+  '/game/shaders3d.js',
+  '/game/models3d.js',
   '/game/renderer.js',
+  '/game/renderer3d.js',
   '/game/controller.js',
   '/game/offline.js',
   '/game/embed.js',
