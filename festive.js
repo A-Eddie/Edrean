@@ -5,10 +5,60 @@
 import { createFestiveAudioPlayer } from './festive-music.js';
 
 export const FESTIVE_STORAGE_KEY = 'festiveMode';
+export const SANTA_INTERVAL_MS = 60_000;
+export const SANTA_INITIAL_DELAY_MS = 4_500;
+export const SANTA_FLIGHT_MS = 9_500;
+export const SANTA_IMAGE_SRC = '/src/assets/images/festive_santa_sleigh_1796195607422.jpg';
 
 export function resolveInitialFestiveMode(savedValue = null) {
   if (savedValue === 'off') return 'off';
   return 'on';
+}
+
+export function createSantaScheduler(onAppear, options = {}) {
+  const intervalMs = Math.max(1000, Number(options.intervalMs) || SANTA_INTERVAL_MS);
+  const initialDelayMs = Math.max(0, Number(options.initialDelayMs ?? SANTA_INITIAL_DELAY_MS));
+  const setTimeoutFn = options.setTimeoutFn || ((fn, ms) => setTimeout(fn, ms));
+  const clearTimeoutFn = options.clearTimeoutFn || ((id) => clearTimeout(id));
+  const setIntervalFn = options.setIntervalFn || ((fn, ms) => setInterval(fn, ms));
+  const clearIntervalFn = options.clearIntervalFn || ((id) => clearInterval(id));
+
+  let initialTimer = 0;
+  let intervalTimer = 0;
+  let running = false;
+
+  function stop() {
+    running = false;
+    if (initialTimer) {
+      clearTimeoutFn(initialTimer);
+      initialTimer = 0;
+    }
+    if (intervalTimer) {
+      clearIntervalFn(intervalTimer);
+      intervalTimer = 0;
+    }
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    if (initialDelayMs > 0) {
+      initialTimer = setTimeoutFn(() => {
+        initialTimer = 0;
+        if (running) onAppear();
+      }, initialDelayMs);
+    }
+    intervalTimer = setIntervalFn(() => {
+      if (running) onAppear();
+    }, intervalMs);
+  }
+
+  return {
+    start,
+    stop,
+    isRunning: () => running,
+    intervalMs,
+  };
 }
 
 export function getTimeOfDayGreeting(hour) {
@@ -339,7 +389,93 @@ export function initFestiveExperience() {
   }
   window.addEventListener('cb-game-audio', handleGameAudio);
 
-  // 7. Snowfall animation engine (lightweight, pauseable, reduced-motion safe)
+  // 7. Mount Santa Sleigh 60-second sky flyby with generated artwork & Ho-Ho-Ho sleigh-bell audio
+  let santaEl = document.querySelector('.festive-santa-flyby');
+  if (!santaEl) {
+    santaEl = document.createElement('figure');
+    santaEl.className = 'festive-santa-flyby';
+    santaEl.dataset.testid = 'festive-santa';
+    santaEl.dataset.flying = 'false';
+    santaEl.setAttribute('aria-hidden', 'true');
+    santaEl.innerHTML = `
+      <div class="festive-santa-card">
+        <img
+          src="${SANTA_IMAGE_SRC}"
+          alt="Santa Claus waving from his sleigh pulled by reindeer across a starry winter night sky"
+          referrerpolicy="no-referrer"
+          loading="eager"
+          decoding="async"
+        />
+        <figcaption class="festive-santa-caption">Ho, Ho, Ho! · Season's Greetings</figcaption>
+      </div>
+    `;
+    document.body.appendChild(santaEl);
+  }
+
+  let santaFlightTimer = 0;
+  let santaSoundPendingOnGesture = false;
+
+  function stopSantaFlyby() {
+    if (santaFlightTimer) {
+      window.clearTimeout(santaFlightTimer);
+      santaFlightTimer = 0;
+    }
+    if (santaEl) {
+      santaEl.classList.remove('is-flying');
+      santaEl.dataset.flying = 'false';
+    }
+  }
+
+  function triggerSantaFlyby({ playSound = true } = {}) {
+    if (mode !== 'on' || document.hidden || reduceMotionQuery?.matches) return false;
+    if (!santaEl) return false;
+
+    stopSantaFlyby();
+    // Force reflow so re-triggering replays the right-to-left sleigh flight smoothly
+    void santaEl.offsetWidth;
+    santaEl.classList.add('is-flying');
+    santaEl.dataset.flying = 'true';
+
+    if (playSound) {
+      const played = musicPlayer.playSantaSound();
+      if (!played) santaSoundPendingOnGesture = true;
+    }
+
+    santaFlightTimer = window.setTimeout(() => {
+      santaFlightTimer = 0;
+      if (santaEl) {
+        santaEl.classList.remove('is-flying');
+        santaEl.dataset.flying = 'false';
+      }
+      santaSoundPendingOnGesture = false;
+    }, SANTA_FLIGHT_MS);
+    return true;
+  }
+
+  santaEl.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (mode !== 'on') return;
+    musicPlayer.playSantaSound();
+  });
+
+  const santaScheduler = createSantaScheduler(() => {
+    triggerSantaFlyby({ playSound: true });
+  }, {
+    intervalMs: SANTA_INTERVAL_MS,
+    initialDelayMs: SANTA_INITIAL_DELAY_MS,
+  });
+
+  // If Santa was mid-flight before audio unlocked, play his cheerful sleigh chime on first user interaction
+  const originalUnlock = musicPlayer.unlockFromGesture;
+  musicPlayer.unlockFromGesture = (isFestiveOn) => {
+    originalUnlock(isFestiveOn);
+    if (santaSoundPendingOnGesture && isFestiveOn && santaEl?.dataset.flying === 'true') {
+      santaSoundPendingOnGesture = false;
+      musicPlayer.playSantaSound();
+    }
+  };
+
+  // 8. Snowfall animation engine (lightweight, pauseable, reduced-motion safe)
   const reduceMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let rafId = 0;
   let lastTime = 0;
@@ -464,6 +600,9 @@ export function initFestiveExperience() {
     }
     if (isOn) {
       startSnow();
+      if (!reduceMotionQuery?.matches && !document.hidden) {
+        santaScheduler.start();
+      }
       const audioState = musicPlayer.getState();
       if (audioState.unlocked && audioState.enabledPref === 'on' && !audioState.playing) {
         musicPlayer.play(false);
@@ -472,6 +611,8 @@ export function initFestiveExperience() {
       }
     } else {
       stopSnow();
+      santaScheduler.stop();
+      stopSantaFlyby();
       musicPlayer.pause(false);
     }
   }
@@ -490,30 +631,39 @@ export function initFestiveExperience() {
   document.addEventListener('visibilitychange', () => {
     musicPlayer.setTabHidden(document.hidden);
     if (document.hidden) {
+      santaScheduler.stop();
+      stopSantaFlyby();
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
     } else if (mode === 'on') {
       startSnow();
+      if (!reduceMotionQuery?.matches) santaScheduler.start();
     }
   });
 
   // Apply initial state immediately
   applyMode(mode, false);
 
-  return {
+  const api = {
     getMode: () => mode,
     setMode: (next) => applyMode(next, true),
     music: musicPlayer,
+    triggerSanta: () => triggerSantaFlyby({ playSound: true }),
     destroy() {
       stopSnow();
+      santaScheduler.stop();
+      stopSantaFlyby();
       window.removeEventListener('pointerdown', handleFirstGesture, true);
       window.removeEventListener('keydown', handleFirstGesture, true);
       window.removeEventListener('cb-game-audio', handleGameAudio);
       musicPlayer.destroy();
     },
   };
+
+  window.__festive = api;
+  return api;
 }
 
 if (typeof document !== 'undefined') {

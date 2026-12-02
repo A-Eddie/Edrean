@@ -2,7 +2,7 @@
 // Precaches the complete game engine, photorealistic robotics bay assets, icons, and portfolio entry
 // so both /game and /main remain fully playable with zero internet connection.
 
-const CACHE_VERSION = 'cb-offline-v7';
+const CACHE_VERSION = 'cb-offline-v9';
 
 const PRECACHE_ASSETS = [
   '/game',
@@ -45,6 +45,7 @@ const PRECACHE_ASSETS = [
   '/game/renderer.js',
   '/game/renderer3d.js',
   '/game/controller.js',
+  '/game/joystick.js',
   '/game/offline.js',
   '/game/embed.js',
   '/game/standalone.js',
@@ -59,6 +60,8 @@ const PRECACHE_ASSETS = [
   '/src/assets/images/intro_ai_signals_1796063315532.jpg',
   '/src/assets/images/intro_nairobi_infrastructure_1796063318116.jpg',
   '/src/assets/images/intro_engineering_backdrop_1796063319484.jpg',
+  '/src/assets/images/festive_santa_sleigh_1796195607422.jpg',
+  '/src/assets/images/circuit_breaker_logo_1796195607460.jpg',
   '/images/Edrean.o%20logo.png',
   '/images/Edrean%20image.png',
   '/images/Ai%20signals.jpg',

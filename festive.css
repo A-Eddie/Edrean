@@ -619,11 +619,116 @@ html[data-festive="on"] .landing-button:hover {
   }
 }
 
+/* ── SANTA SLEIGH 60-SECOND SKY FLYBY (Glides Right-to-Left matching reindeer heading) ── */
+.festive-santa-flyby {
+  position: fixed;
+  top: clamp(5.1rem, 11vh, 6.5rem);
+  left: 0;
+  z-index: 125;
+  margin: 0;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(108vw, 0, 0);
+  will-change: transform, opacity;
+}
+
+.festive-santa-flyby.is-flying {
+  pointer-events: auto;
+  cursor: pointer;
+  animation: festiveSantaFlight 9.5s cubic-bezier(0.22, 0.08, 0.36, 1) forwards;
+}
+
+html[data-festive="off"] .festive-santa-flyby {
+  display: none !important;
+}
+
+.festive-santa-card {
+  position: relative;
+  width: clamp(210px, 22vw, 290px);
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1.5px solid rgba(238, 192, 92, 0.72);
+  background: #0d1f2d;
+  box-shadow:
+    0 18px 40px rgba(12, 22, 32, 0.38),
+    0 0 24px rgba(245, 206, 116, 0.32);
+}
+
+.festive-santa-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.festive-santa-caption {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 0.9rem 0.75rem 0.48rem;
+  background: linear-gradient(180deg, transparent 0%, rgba(9, 19, 28, 0.88) 78%);
+  color: #fce8b2;
+  font-family: var(--font-serif, Georgia, serif);
+  font-style: italic;
+  font-size: 0.82rem;
+  letter-spacing: 0.015em;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+@keyframes festiveSantaFlight {
+  0% {
+    opacity: 0;
+    transform: translate3d(105vw, 10px, 0) rotate(-1.5deg);
+  }
+  7% {
+    opacity: 1;
+    transform: translate3d(88vw, -6px, 0) rotate(1deg);
+  }
+  28% {
+    opacity: 1;
+    transform: translate3d(62vw, 8px, 0) rotate(-1.2deg);
+  }
+  52% {
+    opacity: 1;
+    transform: translate3d(34vw, -8px, 0) rotate(1.1deg);
+  }
+  76% {
+    opacity: 1;
+    transform: translate3d(8vw, 6px, 0) rotate(-1deg);
+  }
+  92% {
+    opacity: 1;
+    transform: translate3d(-18vw, -4px, 0) rotate(0.8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-34vw, -10px, 0) rotate(0deg);
+  }
+}
+
+@media (max-width: 560px) {
+  .festive-santa-flyby {
+    top: 4.9rem;
+  }
+  .festive-santa-card {
+    width: 196px;
+    border-radius: 13px;
+  }
+  .festive-santa-caption {
+    font-size: 0.72rem;
+    padding: 0.7rem 0.5rem 0.36rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .festive-bulb {
     animation: none !important;
   }
   .festive-snow-canvas {
+    display: none !important;
+  }
+  .festive-santa-flyby {
     display: none !important;
   }
   .festive-music-dock[data-playing="true"] .festive-music-bars span {

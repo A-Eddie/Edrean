@@ -19,6 +19,7 @@ import { createGameAudio } from './audio.js';
 import { renderGame, initRendererAssets } from './renderer.js';
 import { createGameRenderer3D } from './renderer3d.js';
 import { initOfflineSupport } from './offline.js';
+import { computeJoystickVector } from './joystick.js';
 
 const STORAGE_BEST_SCORE = 'cb_best_score_v1';
 const STORAGE_BEST_WAVE = 'cb_best_wave_v1';
@@ -96,18 +97,21 @@ function buildShellMarkup(mode) {
         </div>
 
         <div class="cb-title-body">
-          <svg class="cb-title-emblem" viewBox="0 0 380 96" role="img" aria-label="Circuit Breaker">
-            <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="10" width="62" height="62" rx="12" fill="#171F2A" stroke="#D67A4B" stroke-width="2.5"/>
-              <polygon points="34,20 50,29 50,47 34,56 18,47 18,29" fill="#D67A4B" fill-opacity="0.18" stroke="#F4EFE9" stroke-width="2"/>
-              <circle cx="34" cy="38" r="6" fill="#D67A4B" stroke="#0A0E14" stroke-width="2"/>
-              <line x1="40" y1="38" x2="57" y2="38" stroke="#52C4A0" stroke-width="3"/>
-              <line x1="65" y1="41" x2="79" y2="41" stroke="#D67A4B" stroke-width="2" stroke-dasharray="3 4"/>
-            </g>
-            <text x="86" y="42" fill="#F4EFE9" font-family="Anthropic Serif, Georgia, serif" font-size="34" font-weight="800" letter-spacing="-1.2">CIRCUIT</text>
-            <text x="86" y="75" fill="#D67A4B" font-family="Anthropic Serif, Georgia, serif" font-size="34" font-weight="800" letter-spacing="-1.2">BREAKER</text>
-            <line x1="86" y1="86" x2="262" y2="86" stroke="rgba(244,239,233,0.22)" stroke-width="1.5"/>
-          </svg>
+          <div class="cb-title-lockup" role="img" aria-label="Circuit Breaker">
+            <div class="cb-title-logo-frame">
+              <img
+                class="cb-title-logo"
+                src="/src/assets/images/circuit_breaker_logo_1796195607460.jpg"
+                alt="Circuit Breaker machined shield emblem"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+            <div class="cb-title-wordmark" aria-hidden="true">
+              <span class="cb-title-wordmark-top">CIRCUIT</span>
+              <span class="cb-title-wordmark-bot">BREAKER</span>
+              <span class="cb-title-wordmark-rule"></span>
+            </div>
+          </div>
 
           <p class="cb-title-desc">
             Pilot a 3D CNC-machined pulse rover across an industrial robotics test bay with dynamic trending beats. Collect brass signal cores to charge piercing rail lances.
@@ -139,7 +143,7 @@ function buildShellMarkup(mode) {
           </div>
         </div>
 
-        <p class="cb-control-hint">WASD / Arrows Move · Click / Space Fire · Shift Dash · 1–3 Weapons · B Beats · P Pause</p>
+        <p class="cb-control-hint">Joystick / WASD Move · Click / Space Fire · Shift Dash · 1–3 Weapons · B Beats · P Pause</p>
       </div>
 
       <!-- PLAYING HUD -->
@@ -212,19 +216,35 @@ function buildShellMarkup(mode) {
         </div>
       </div>
 
-      <!-- MOBILE TOUCH CONTROLS -->
+      <!-- ANALOG JOYSTICK & TOUCH ACTION CONTROLS -->
       <div class="cb-touch-pad" data-layer="touch" hidden>
-        <div class="cb-dpad" aria-label="Movement controls">
-          <span></span>
-          <button type="button" class="cb-touch-btn" data-touch="up" aria-label="Move up" tabindex="-1">▲</button>
-          <span></span>
-          <button type="button" class="cb-touch-btn" data-touch="left" aria-label="Move left" tabindex="-1">◀</button>
-          <button type="button" class="cb-touch-btn" data-touch="down" aria-label="Move down" tabindex="-1">▼</button>
-          <button type="button" class="cb-touch-btn" data-touch="right" aria-label="Move right" tabindex="-1">▶</button>
+        <div
+          class="cb-joystick"
+          data-ref="joystick"
+          data-testid="game-joystick"
+          data-active="false"
+          data-dx="0"
+          data-dy="0"
+          role="application"
+          aria-label="Movement joystick"
+        >
+          <div class="cb-joystick-base" aria-hidden="true">
+            <svg class="cb-joystick-dial" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(244,239,233,0.16)" stroke-width="1.5" stroke-dasharray="4 4"/>
+              <circle cx="60" cy="60" r="28" fill="none" stroke="rgba(214,122,75,0.22)" stroke-width="1"/>
+              <line x1="60" y1="12" x2="60" y2="24" stroke="rgba(244,239,233,0.34)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="60" y1="96" x2="60" y2="108" stroke="rgba(244,239,233,0.34)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="12" y1="60" x2="24" y2="60" stroke="rgba(244,239,233,0.34)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="96" y1="60" x2="108" y2="60" stroke="rgba(244,239,233,0.34)" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <div class="cb-joystick-knob" data-ref="joystickKnob">
+              <span class="cb-joystick-core"></span>
+            </div>
+          </div>
         </div>
         <div class="cb-touch-actions">
           <button type="button" class="cb-touch-btn cb-touch-btn-wide" data-touch="dash" aria-label="Dash" tabindex="-1">DASH</button>
-          <button type="button" class="cb-touch-btn cb-touch-btn-wide" data-touch="fire" aria-label="Fire weapon" tabindex="-1">FIRE</button>
+          <button type="button" class="cb-touch-btn cb-touch-btn-wide cb-touch-btn-fire" data-touch="fire" aria-label="Fire weapon" tabindex="-1">FIRE</button>
         </div>
       </div>
 
@@ -375,6 +395,8 @@ export function mountCircuitBreaker(container, options = {}) {
     endStat2Val: root.querySelector('[data-ref="endStat2Val"]'),
     endStat3Label: root.querySelector('[data-ref="endStat3Label"]'),
     endStat3Val: root.querySelector('[data-ref="endStat3Val"]'),
+    joystick: root.querySelector('[data-ref="joystick"]'),
+    joystickKnob: root.querySelector('[data-ref="joystickKnob"]'),
   };
 
   const muteBtn = root.querySelector('[data-action="mute"]');
@@ -436,9 +458,15 @@ export function mountCircuitBreaker(container, options = {}) {
   resizeObserver.observe(canvas);
   resizeCanvas();
 
-  // Unified input hub (continuous held + edge-triggered justPressed)
+  // Unified input hub (continuous analog joystick + held WASD + edge-triggered justPressed)
   const keysPressed = new Set();
-  const touchHeld = { up: false, down: false, left: false, right: false, fire: false };
+  const touchHeld = { fire: false };
+  const joystickState = {
+    pointerId: null,
+    x: 0,
+    y: 0,
+    active: false,
+  };
   const inputState = {
     pointerActive: false,
     pointerX: WORLD_W * 0.5,
@@ -449,16 +477,29 @@ export function mountCircuitBreaker(container, options = {}) {
     pendingWeaponId: null,
   };
 
+  function resetJoystick() {
+    joystickState.pointerId = null;
+    joystickState.x = 0;
+    joystickState.y = 0;
+    joystickState.active = false;
+    if (refs.joystick) {
+      refs.joystick.dataset.active = 'false';
+      refs.joystick.dataset.dx = '0';
+      refs.joystick.dataset.dy = '0';
+      refs.joystick.classList.remove('is-active');
+    }
+    if (refs.joystickKnob) {
+      refs.joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
+    }
+  }
+
   function clearInputs() {
     keysPressed.clear();
     inputState.mouseDown = false;
     inputState.fireJustPressed = false;
     inputState.dashJustPressed = false;
-    touchHeld.up = false;
-    touchHeld.down = false;
-    touchHeld.left = false;
-    touchHeld.right = false;
     touchHeld.fire = false;
+    resetJoystick();
   }
 
   // Last HUD values cache to avoid redundant DOM writes at 60Hz
@@ -835,24 +876,85 @@ export function mountCircuitBreaker(container, options = {}) {
     if (state.phase === 'playing') e.preventDefault();
   });
 
-  // Mobile touch buttons
+  // 360-degree analog virtual joystick (multi-touch + mouse pointer capture)
+  function updateJoystickFromPointer(clientX, clientY) {
+    if (!refs.joystick || !refs.joystickKnob) return;
+    const rect = refs.joystick.getBoundingClientRect();
+    const centerX = rect.left + rect.width * 0.5;
+    const centerY = rect.top + rect.height * 0.5;
+    const maxRadius = Math.max(18, rect.width * 0.34);
+    const vec = computeJoystickVector(clientX - centerX, clientY - centerY, maxRadius, 0.14);
+
+    joystickState.x = vec.x;
+    joystickState.y = vec.y;
+    joystickState.active = vec.active;
+    refs.joystick.dataset.active = String(vec.active);
+    refs.joystick.dataset.dx = vec.x.toFixed(3);
+    refs.joystick.dataset.dy = vec.y.toFixed(3);
+    refs.joystick.classList.add('is-active');
+    refs.joystickKnob.style.transform = `translate3d(${vec.knobX.toFixed(1)}px, ${vec.knobY.toFixed(1)}px, 0)`;
+  }
+
+  if (refs.joystick) {
+    refs.joystick.addEventListener('pointerdown', (e) => {
+      if (state.phase !== 'playing') return;
+      e.preventDefault();
+      e.stopPropagation();
+      audio.unlock();
+      joystickState.pointerId = e.pointerId;
+      // Let rover auto-target nearest threat when steering via joystick without a separate aim pointer
+      inputState.pointerActive = false;
+      try {
+        refs.joystick.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore synthetic events without active pointer id
+      }
+      updateJoystickFromPointer(e.clientX, e.clientY);
+    });
+
+    refs.joystick.addEventListener('pointermove', (e) => {
+      if (joystickState.pointerId !== e.pointerId) return;
+      e.preventDefault();
+      updateJoystickFromPointer(e.clientX, e.clientY);
+    });
+
+    const releaseJoystick = (e) => {
+      if (joystickState.pointerId === null) return;
+      if (e && e.pointerId !== undefined && e.pointerId !== joystickState.pointerId) return;
+      try {
+        if (e && e.pointerId !== undefined && refs.joystick.hasPointerCapture?.(e.pointerId)) {
+          refs.joystick.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore release errors
+      }
+      resetJoystick();
+    };
+
+    refs.joystick.addEventListener('pointerup', releaseJoystick);
+    refs.joystick.addEventListener('pointercancel', releaseJoystick);
+    refs.joystick.addEventListener('lostpointercapture', releaseJoystick);
+  }
+
+  // Touch action buttons (DASH & FIRE)
   root.querySelectorAll('[data-touch]').forEach((btn) => {
     const key = btn.dataset.touch;
     const onDown = (e) => {
       e.preventDefault();
+      e.stopPropagation();
       audio.unlock();
       btn.classList.add('is-active');
       if (key === 'dash') {
         inputState.dashJustPressed = true;
-      } else {
-        touchHeld[key] = true;
-        if (key === 'fire') inputState.fireJustPressed = true;
+      } else if (key === 'fire') {
+        touchHeld.fire = true;
+        inputState.fireJustPressed = true;
       }
     };
     const onUp = (e) => {
       e.preventDefault();
       btn.classList.remove('is-active');
-      if (key !== 'dash') touchHeld[key] = false;
+      if (key === 'fire') touchHeld.fire = false;
     };
     btn.addEventListener('pointerdown', onDown);
     btn.addEventListener('pointerup', onUp);
@@ -919,15 +1021,9 @@ export function mountCircuitBreaker(container, options = {}) {
       }
     }
 
-    // Active play controls
+    // Active play controls (Joystick / WASD movement; arrow keys replaced by analog joystick)
     if (state.phase === 'playing') {
-      if (
-        code === 'ArrowUp' ||
-        code === 'ArrowDown' ||
-        code === 'ArrowLeft' ||
-        code === 'ArrowRight' ||
-        code === 'Space'
-      ) {
+      if (code === 'Space') {
         e.preventDefault();
       }
       if (!e.repeat) {
@@ -1023,10 +1119,12 @@ export function mountCircuitBreaker(container, options = {}) {
     needsStaticRedraw = true;
 
     const frameInput = {
-      up: keysPressed.has('KeyW') || keysPressed.has('ArrowUp') || touchHeld.up,
-      down: keysPressed.has('KeyS') || keysPressed.has('ArrowDown') || touchHeld.down,
-      left: keysPressed.has('KeyA') || keysPressed.has('ArrowLeft') || touchHeld.left,
-      right: keysPressed.has('KeyD') || keysPressed.has('ArrowRight') || touchHeld.right,
+      up: keysPressed.has('KeyW'),
+      down: keysPressed.has('KeyS'),
+      left: keysPressed.has('KeyA'),
+      right: keysPressed.has('KeyD'),
+      moveX: joystickState.x,
+      moveY: joystickState.y,
       fireHeld: inputState.mouseDown || keysPressed.has('Space') || keysPressed.has('KeyJ') || touchHeld.fire,
       fireJustPressed: inputState.fireJustPressed,
       dashJustPressed: inputState.dashJustPressed,

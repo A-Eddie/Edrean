@@ -243,3 +243,37 @@ test('clearing Wave 5 triggers Victory and supports Continue Endless and Return 
   assert.equal(state.phase, 'title');
   assert.equal(state.enemies.length, 0);
 });
+
+test('analog joystick vector math enforces circular clamping, deadzone, and proportional rover movement', async () => {
+  const { computeJoystickVector } = await import('./joystick.js');
+
+  // Inside deadzone returns zero movement
+  const idle = computeJoystickVector(2, 2, 40, 0.15);
+  assert.equal(idle.active, false);
+  assert.equal(idle.x, 0);
+  assert.equal(idle.y, 0);
+
+  // Beyond maxRadius clamps cleanly to unit circle and knob radius
+  const fullDiag = computeJoystickVector(100, 100, 40, 0.14);
+  assert.equal(fullDiag.active, true);
+  assert.ok(Math.abs(Math.hypot(fullDiag.x, fullDiag.y) - 1) < 1e-6);
+  assert.ok(Math.abs(Math.hypot(fullDiag.knobX, fullDiag.knobY) - 40) < 1e-6);
+
+  // Proportional partial tilt produces slower speed than full tilt
+  const half = computeJoystickVector(22, 0, 40, 0.14);
+  assert.equal(half.active, true);
+  assert.ok(half.x > 0.3 && half.x < 0.7);
+
+  const slowState = createGameState({ seed: 21 });
+  const fastState = createGameState({ seed: 21 });
+  startRun(slowState, 'standard');
+  startRun(fastState, 'standard');
+  const startX = slowState.player.x;
+
+  for (let i = 0; i < 8; i++) {
+    stepSimulation(slowState, 0.02, { moveX: half.x, moveY: 0 });
+    stepSimulation(fastState, 0.02, { moveX: 1, moveY: 0 });
+  }
+  assert.ok(slowState.player.x > startX + 3, 'partial joystick tilt moves rover forward');
+  assert.ok(fastState.player.x > slowState.player.x + 4, 'full joystick tilt moves faster than partial tilt');
+});

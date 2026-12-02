@@ -553,6 +553,76 @@ export function createFestiveAudioPlayer(onStateChange = () => {}) {
     emit();
   }
 
+  // Cheerful Santa Flyby Sound: galloping sleigh bells + jolly "Ho-Ho-Ho" vocal formant + golden chime sparkle
+  function playSantaSound() {
+    if (destroyed || duckedByGame || enabledPref === 'off') return false;
+    const audio = ensureContext();
+    if (!audio || !masterFilter || audio.state === 'suspended') return false;
+
+    const base = audio.currentTime + 0.04;
+
+    // 1. Cascading sleigh-bell gallop across the sky
+    const bellOffsets = [0.0, 0.16, 0.32, 0.48, 0.66, 0.84, 1.04, 1.24, 1.46, 1.7, 1.96];
+    for (let i = 0; i < bellOffsets.length; i++) {
+      playSleighBell(base + bellOffsets[i], i % 2 === 0);
+    }
+
+    // 2. Warm jolly "Ho! Ho! Ho!" 3-syllable resonant formant voice
+    const hoNotes = [
+      { t: 0.22, f0: 158, fEnd: 134, dur: 0.28 },
+      { t: 0.64, f0: 146, fEnd: 122, dur: 0.28 },
+      { t: 1.06, f0: 132, fEnd: 106, dur: 0.42 },
+    ];
+    for (let i = 0; i < hoNotes.length; i++) {
+      const n = hoNotes[i];
+      const start = base + n.t;
+      const src = audio.createOscillator();
+      src.type = 'sawtooth';
+      src.frequency.setValueAtTime(n.f0, start);
+      src.frequency.exponentialRampToValueAtTime(n.fEnd, start + n.dur);
+
+      // Two warm "oh" vowel formant filters (~480Hz + ~920Hz)
+      const f1 = audio.createBiquadFilter();
+      f1.type = 'bandpass';
+      f1.frequency.setValueAtTime(480, start);
+      f1.Q.value = 3.2;
+
+      const f2 = audio.createBiquadFilter();
+      f2.type = 'bandpass';
+      f2.frequency.setValueAtTime(920, start);
+      f2.Q.value = 4.0;
+
+      const amp = audio.createGain();
+      amp.gain.setValueAtTime(0.0001, start);
+      amp.gain.linearRampToValueAtTime(0.28, start + 0.045);
+      amp.gain.setValueAtTime(0.24, start + n.dur * 0.55);
+      amp.gain.exponentialRampToValueAtTime(0.0001, start + n.dur);
+
+      src.connect(f1);
+      src.connect(f2);
+      f1.connect(amp);
+      f2.connect(amp);
+      amp.connect(masterFilter);
+      src.start(start);
+      src.stop(start + n.dur + 0.04);
+    }
+
+    // 3. Sparkling stardust celesta arpeggio (G5 - B5 - D6 - G6)
+    const sparkles = [79, 83, 86, 91];
+    for (let i = 0; i < sparkles.length; i++) {
+      playCelesta(base + 0.14 + i * 0.12, sparkles[i], 0.65, 0.55);
+    }
+
+    // Ensure masterGain is audible briefly even if background song is currently paused
+    if (!playing && masterGain) {
+      fadeGain(0.28, 0.05);
+      window.setTimeout(() => {
+        if (!playing && !destroyed) fadeGain(0.0001, 0.18);
+      }, 2400);
+    }
+    return true;
+  }
+
   return {
     getState() {
       const song = getFestiveSong(trackId);
@@ -602,6 +672,7 @@ export function createFestiveAudioPlayer(onStateChange = () => {}) {
       emit();
       return getFestiveSong(trackId);
     },
+    playSantaSound,
     unlockFromGesture(isFestiveOn) {
       unlocked = true;
       if (isFestiveOn && enabledPref === 'on' && !playing && !duckedByGame) {

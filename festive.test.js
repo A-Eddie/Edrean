@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  SANTA_INTERVAL_MS,
+  SANTA_IMAGE_SRC,
   resolveInitialFestiveMode,
+  createSantaScheduler,
   getTimeOfDayGreeting,
   formatFestiveGreeting,
   createSnowfield,
@@ -49,4 +52,61 @@ test('snowfield creates finite snowflakes and wraps smoothly within viewport bou
     assert.ok(flake.x >= -10 && flake.x <= 1210);
     assert.ok(flake.y >= -10 && flake.y <= 810);
   }
+});
+
+test('Santa flyby scheduler runs every 60 seconds and stops cleanly when disabled', () => {
+  assert.equal(SANTA_INTERVAL_MS, 60_000);
+  assert.ok(SANTA_IMAGE_SRC.startsWith('/src/assets/images/festive_santa_sleigh_'));
+
+  let timeoutFn = null;
+  let intervalFn = null;
+  let recordedIntervalMs = 0;
+  let clearedTimeout = false;
+  let clearedInterval = false;
+  let appearances = 0;
+
+  const scheduler = createSantaScheduler(
+    () => {
+      appearances += 1;
+    },
+    {
+      intervalMs: SANTA_INTERVAL_MS,
+      initialDelayMs: 4500,
+      setTimeoutFn: (fn) => {
+        timeoutFn = fn;
+        return 101;
+      },
+      clearTimeoutFn: (id) => {
+        if (id === 101) clearedTimeout = true;
+      },
+      setIntervalFn: (fn, ms) => {
+        intervalFn = fn;
+        recordedIntervalMs = ms;
+        return 202;
+      },
+      clearIntervalFn: (id) => {
+        if (id === 202) clearedInterval = true;
+      },
+    }
+  );
+
+  scheduler.start();
+  assert.equal(scheduler.isRunning(), true);
+  assert.equal(recordedIntervalMs, 60_000);
+
+  timeoutFn();
+  assert.equal(appearances, 1);
+
+  intervalFn();
+  intervalFn();
+  assert.equal(appearances, 3);
+
+  scheduler.stop();
+  assert.equal(scheduler.isRunning(), false);
+  assert.equal(clearedInterval, true);
+
+  // Stopping prevents any stray callback from firing
+  intervalFn();
+  assert.equal(appearances, 3);
+  void clearedTimeout;
 });

@@ -847,14 +847,21 @@ export function stepSimulation(state, rawDt, input = {}) {
   if (input.fireJustPressed) p.fireBuffer = 0.12;
   else if (p.fireBuffer > 0) p.fireBuffer = Math.max(0, p.fireBuffer - dt);
 
-  // Directional movement vector
-  let moveX = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-  let moveY = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+  // Directional movement vector (supports continuous 360-degree analog joystick + digital WASD)
+  const digitalX = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  const digitalY = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+  const analogX = Number.isFinite(input.moveX) ? input.moveX : 0;
+  const analogY = Number.isFinite(input.moveY) ? input.moveY : 0;
+
+  let moveX = digitalX + analogX;
+  let moveY = digitalY + analogY;
   const moveLen = Math.hypot(moveX, moveY);
-  if (moveLen > 0.001) {
+  if (moveLen > 1) {
     moveX /= moveLen;
     moveY /= moveLen;
   }
+  const moveDirX = moveLen > 0.001 ? moveX / Math.min(1, moveLen) : 0;
+  const moveDirY = moveLen > 0.001 ? moveY / Math.min(1, moveLen) : 0;
 
   // Aiming: pointer world coords take priority if active, otherwise auto-target nearest live threat or facing
   if (input.pointerActive && Number.isFinite(input.pointerX) && Number.isFinite(input.pointerY)) {
@@ -874,7 +881,7 @@ export function stepSimulation(state, rawDt, input = {}) {
     if (nearest) {
       p.aimAngle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
     } else if (moveLen > 0.001) {
-      p.aimAngle = Math.atan2(moveY, moveX);
+      p.aimAngle = Math.atan2(moveDirY, moveDirX);
     }
   }
 
@@ -883,8 +890,8 @@ export function stepSimulation(state, rawDt, input = {}) {
     p.dashBuffer = 0;
     p.dashTimer = 0.17;
     p.dashCooldown = 1.05;
-    p.dashDirX = moveLen > 0.001 ? moveX : Math.cos(p.aimAngle);
-    p.dashDirY = moveLen > 0.001 ? moveY : Math.sin(p.aimAngle);
+    p.dashDirX = moveLen > 0.001 ? moveDirX : Math.cos(p.aimAngle);
+    p.dashDirY = moveLen > 0.001 ? moveDirY : Math.sin(p.aimAngle);
     p.scaleX = 1.28;
     p.scaleY = 0.76;
     spawnParticleBurst(state, p.x, p.y, 10, '#52C4A0', 70, 210, 3, 0.28, 'spark');
