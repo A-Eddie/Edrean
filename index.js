@@ -9,7 +9,12 @@
         ? 'Good evening.'
         : 'Good night.';
 
-  if (timeGreeting) timeGreeting.textContent = greeting;
+  const isFestiveActive = document.documentElement.dataset.festive !== 'off';
+  if (timeGreeting) {
+    timeGreeting.textContent = isFestiveActive
+      ? `${greeting.replace(/\.$/, '')} · Season's Greetings.`
+      : greeting;
+  }
 
   // ── Color theme toggle ──
   const themeToggle = document.getElementById('themeToggle');

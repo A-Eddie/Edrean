@@ -2,7 +2,7 @@
 // Precaches the complete game engine, photorealistic robotics bay assets, icons, and portfolio entry
 // so both /game and /main remain fully playable with zero internet connection.
 
-const CACHE_VERSION = 'cb-offline-v5';
+const CACHE_VERSION = 'cb-offline-v7';
 
 const PRECACHE_ASSETS = [
   '/game',
@@ -10,6 +10,9 @@ const PRECACHE_ASSETS = [
   '/main',
   '/index.html',
   '/index.js',
+  '/festive.css',
+  '/festive.js',
+  '/festive-music.js',
   '/papers.json',
   '/manifest.webmanifest',
   '/icons/icon.svg',

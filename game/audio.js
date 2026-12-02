@@ -560,14 +560,19 @@ export function createGameAudio() {
     }
     if (typeof window !== 'undefined') {
       schedulerTimer = window.setInterval(tickScheduler, 25);
+      window.dispatchEvent(new CustomEvent('cb-game-audio', { detail: { active: true } }));
     }
   }
 
   function stopBeatLoop() {
+    const wasPlaying = isPlayingLoop;
     isPlayingLoop = false;
     if (schedulerTimer && typeof window !== 'undefined') {
       window.clearInterval(schedulerTimer);
       schedulerTimer = 0;
+    }
+    if (wasPlaying && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('cb-game-audio', { detail: { active: false } }));
     }
     if (ctx && musicBus) {
       const now = ctx.currentTime;

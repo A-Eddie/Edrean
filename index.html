@@ -17,6 +17,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap" />
   <link rel="stylesheet" href="/game/game.css" />
+  <link rel="stylesheet" href="/festive.css" />
+  <script>
+    (function () {
+      try {
+        document.documentElement.dataset.festive = localStorage.getItem('festiveMode') === 'off' ? 'off' : 'on';
+      } catch (e) {
+        document.documentElement.dataset.festive = 'on';
+      }
+    })();
+  </script>
   <script type="importmap">
     {
       "imports": {
@@ -1675,6 +1685,7 @@
 </footer>
 
 <script src="index.js" defer></script>
+<script type="module" src="/festive.js"></script>
 <script type="module" src="/game/embed.js"></script>
 </body>
 </html>

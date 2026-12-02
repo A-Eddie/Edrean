@@ -7,6 +7,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap" />
+  <link rel="stylesheet" href="/festive.css" />
+  <script>
+    (function () {
+      try {
+        document.documentElement.dataset.festive = localStorage.getItem('festiveMode') === 'off' ? 'off' : 'on';
+      } catch (e) {
+        document.documentElement.dataset.festive = 'on';
+      }
+    })();
+  </script>
   <style>
     *, *::before, *::after { 
       box-sizing: border-box; 
@@ -209,11 +219,18 @@
 </head>
 <body>
   <div class="landing-container">
+    <div class="festive-landing-kicker" aria-label="Season's Greetings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2.5 L14.4 8.6 L20.8 9.2 L15.8 13.4 L17.4 19.8 L12 16.4 L6.6 19.8 L8.2 13.4 L3.2 9.2 L9.6 8.6 Z" fill="rgba(234,182,88,0.28)" stroke="#c6922e" />
+      </svg>
+      <span>Season's Greetings</span>
+    </div>
     <img src="images/Edrean.o logo.png" alt="Edrean Ochieng" class="landing-logo" />
-    <div class="landing-tagline">Engineer • Developer • <span>Designer</span></div>
+    <div class="landing-tagline">Engineer · Developer · <span>Designer</span></div>
     <a href="index.html" class="landing-button">Enter Site →</a>
     <div class="landing-scroll">dive in</div>
   </div>
+  <script type="module" src="/festive.js"></script>
   <script>
     const landingContainer = document.querySelector('.landing-container');
     const landingButton = document.querySelector('.landing-button');

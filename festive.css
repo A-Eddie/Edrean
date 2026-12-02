@@ -1,0 +1,633 @@
+/* Editorial Holiday Season Theme & Festive Decorations
+   Harmonizes evergreen spruce, holly crimson, and burnished champagne gold
+   with both Light and Dark themes while preserving readability and motion safety. */
+
+:root {
+  --festive-pine: #195342;
+  --festive-pine-soft: rgba(25, 83, 66, 0.14);
+  --festive-crimson: #9e2a2b;
+  --festive-crimson-soft: rgba(158, 42, 43, 0.12);
+  --festive-gold: #c6922e;
+  --festive-gold-bright: #f5ce74;
+  --festive-gold-soft: rgba(198, 146, 46, 0.18);
+  --festive-glow: rgba(255, 224, 152, 0.85);
+}
+
+html[data-theme="dark"] {
+  --festive-pine: #369274;
+  --festive-pine-soft: rgba(54, 146, 116, 0.18);
+  --festive-crimson: #e05a5a;
+  --festive-crimson-soft: rgba(224, 90, 90, 0.16);
+  --festive-gold: #e6b450;
+  --festive-gold-bright: #ffe199;
+  --festive-gold-soft: rgba(230, 180, 80, 0.2);
+  --festive-glow: rgba(255, 230, 168, 0.92);
+}
+
+/* ── FESTIVE MOOD COLOR HARMONY (Active when data-festive="on") ── */
+html[data-festive="on"] {
+  --accent: #9e2a2b;
+  --accent-strong: #7d1f20;
+  --accent3: #195342;
+}
+
+html[data-festive="on"][data-theme="dark"] {
+  --accent: #e06a5c;
+  --accent-strong: #f28b7c;
+  --accent3: #4bb892;
+}
+
+html[data-festive="on"] body {
+  background-image:
+    radial-gradient(circle at 12% 14%, rgba(158, 42, 43, 0.18), transparent 36%),
+    radial-gradient(circle at 86% 18%, rgba(25, 83, 66, 0.18), transparent 38%),
+    radial-gradient(circle at 52% 84%, rgba(198, 146, 46, 0.14), transparent 40%),
+    linear-gradient(180deg, rgba(248, 244, 239, 0.82), rgba(243, 238, 232, 0.88)),
+    url("/src/assets/images/intro_engineering_backdrop_1796063319484.jpg");
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
+
+html[data-festive="on"][data-theme="dark"] body {
+  background-image:
+    radial-gradient(circle at 14% 12%, rgba(224, 90, 90, 0.16), transparent 36%),
+    radial-gradient(circle at 88% 18%, rgba(44, 134, 102, 0.2), transparent 40%),
+    radial-gradient(circle at 50% 82%, rgba(230, 180, 80, 0.12), transparent 42%),
+    linear-gradient(180deg, rgba(13, 18, 20, 0.86), rgba(10, 13, 16, 0.93)),
+    url("/src/assets/images/intro_engineering_backdrop_1796063319484.jpg");
+}
+
+/* Give floating nav graceful breathing room below overhead fairy-light wire */
+html[data-festive="on"] nav:not(.topbar) {
+  top: 1.55rem;
+  border-color: rgba(198, 146, 46, 0.34);
+  box-shadow: 0 12px 32px rgba(25, 22, 18, 0.09), 0 0 0 1px rgba(198, 146, 46, 0.1);
+}
+
+html[data-festive="on"][data-theme="dark"] nav:not(.topbar) {
+  border-color: rgba(230, 180, 80, 0.28);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), 0 0 24px rgba(230, 180, 80, 0.08);
+}
+
+html[data-festive="on"] .topbar {
+  margin-top: 1.85rem;
+  border-color: rgba(198, 146, 46, 0.34);
+}
+
+/* ── OVERHEAD FAIRY-LIGHT GARLAND ── */
+.festive-garland {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 44px;
+  pointer-events: none;
+  z-index: 120;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html[data-festive="on"] .festive-garland {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.festive-garland svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.festive-wire {
+  fill: none;
+  stroke: #1f3c31;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+html[data-theme="dark"] .festive-wire {
+  stroke: #3f6356;
+  opacity: 0.78;
+}
+
+.festive-pine-needle {
+  stroke: #1c5a46;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  opacity: 0.72;
+}
+
+html[data-theme="dark"] .festive-pine-needle {
+  stroke: #2e7c62;
+  opacity: 0.82;
+}
+
+.festive-bulb-cap {
+  fill: #2c3532;
+}
+
+html[data-theme="dark"] .festive-bulb-cap {
+  fill: #5c6a64;
+}
+
+.festive-bulb {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: festiveTwinkle 3.4s ease-in-out infinite;
+}
+
+.festive-bulb--gold {
+  fill: #f5c962;
+  filter: drop-shadow(0 0 5px rgba(245, 201, 98, 0.85));
+}
+
+.festive-bulb--crimson {
+  fill: #d64545;
+  filter: drop-shadow(0 0 5px rgba(214, 69, 69, 0.78));
+  animation-duration: 4.1s;
+}
+
+.festive-bulb--pine {
+  fill: #37a87f;
+  filter: drop-shadow(0 0 5px rgba(55, 168, 127, 0.76));
+  animation-duration: 3.8s;
+}
+
+.festive-bulb--warm {
+  fill: #ffdfa0;
+  filter: drop-shadow(0 0 6px rgba(255, 223, 160, 0.92));
+  animation-duration: 2.9s;
+}
+
+@keyframes festiveTwinkle {
+  0%, 100% {
+    opacity: 0.96;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.48;
+    transform: scale(0.88);
+  }
+}
+
+/* ── GENTLE SNOWFALL & CHAMPAGNE GLINT CANVAS ── */
+.festive-snow-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 60;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+html[data-festive="on"] .festive-snow-canvas {
+  opacity: 1;
+}
+
+/* ── FESTIVE TOGGLE BUTTON (Matches existing circular theme-toggle craft) ── */
+.festive-toggle {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.festive-toggle svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+}
+
+.festive-toggle:hover,
+.festive-toggle:focus-visible {
+  background: rgba(255, 255, 255, 0.6);
+  border-color: var(--festive-gold);
+  color: var(--festive-crimson);
+  outline: none;
+  transform: rotate(15deg);
+}
+
+html[data-festive="on"] .festive-toggle {
+  border-color: rgba(198, 146, 46, 0.55);
+  color: var(--festive-crimson);
+  background: rgba(198, 146, 46, 0.14);
+}
+
+html[data-theme="dark"] .festive-toggle {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html[data-festive="on"][data-theme="dark"] .festive-toggle {
+  border-color: rgba(230, 180, 80, 0.52);
+  color: var(--festive-gold-bright);
+  background: rgba(230, 180, 80, 0.14);
+}
+
+/* Floating corner toggle for pages without .nav-actions (e.g., landing.html) */
+.festive-corner-toggle {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  bottom: max(4.35rem, calc(env(safe-area-inset-bottom, 0px) + 3.6rem));
+  z-index: 130;
+  box-shadow: 0 8px 22px rgba(18, 18, 18, 0.14);
+  backdrop-filter: blur(10px);
+}
+
+/* ── FESTIVE SONG DOCK (Compact Editorial Audio Player) ── */
+.festive-music-dock {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  z-index: 130;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 44px;
+  padding: 0 0.5rem 0 0.35rem;
+  max-width: min(290px, calc(100vw - 2rem));
+  border-radius: 999px;
+  border: 1px solid rgba(198, 146, 46, 0.42);
+  background: rgba(251, 248, 243, 0.92);
+  color: #1c1917;
+  box-shadow: 0 10px 28px rgba(24, 20, 16, 0.14);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+}
+
+html[data-festive="on"] .festive-music-dock {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+html[data-theme="dark"] .festive-music-dock {
+  background: rgba(18, 25, 23, 0.92);
+  color: #f6f0e4;
+  border-color: rgba(230, 180, 80, 0.4);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.festive-music-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(198, 146, 46, 0.35);
+  background: rgba(158, 42, 43, 0.1);
+  color: var(--festive-crimson);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.16s ease;
+}
+
+.festive-music-btn:hover,
+.festive-music-btn:focus-visible {
+  background: var(--festive-crimson);
+  border-color: var(--festive-crimson);
+  color: #fffaf0;
+  outline: none;
+}
+
+html[data-theme="dark"] .festive-music-btn {
+  background: rgba(230, 180, 80, 0.16);
+  color: var(--festive-gold-bright);
+  border-color: rgba(230, 180, 80, 0.42);
+}
+
+html[data-theme="dark"] .festive-music-btn:hover,
+html[data-theme="dark"] .festive-music-btn:focus-visible {
+  background: var(--festive-gold);
+  border-color: var(--festive-gold);
+  color: #161411;
+}
+
+.festive-music-btn svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.festive-music-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0 0.15rem;
+}
+
+.festive-music-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.festive-music-bars span {
+  display: block;
+  width: 2.5px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--festive-pine);
+  transform-origin: bottom;
+  opacity: 0.55;
+}
+
+html[data-theme="dark"] .festive-music-bars span {
+  background: var(--festive-gold-bright);
+}
+
+.festive-music-dock[data-playing="true"] .festive-music-bars span {
+  opacity: 1;
+  animation: festiveEqualizer 1.05s ease-in-out infinite;
+}
+
+.festive-music-dock[data-playing="true"] .festive-music-bars span:nth-child(1) {
+  height: 11px;
+  animation-delay: 0s;
+}
+
+.festive-music-dock[data-playing="true"] .festive-music-bars span:nth-child(2) {
+  height: 12px;
+  animation-delay: 0.22s;
+}
+
+.festive-music-dock[data-playing="true"] .festive-music-bars span:nth-child(3) {
+  height: 9px;
+  animation-delay: 0.44s;
+}
+
+@keyframes festiveEqualizer {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.festive-music-title {
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 158px;
+}
+
+.festive-music-next {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  opacity: 0.72;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.festive-music-next:hover,
+.festive-music-next:focus-visible {
+  opacity: 1;
+  background: rgba(198, 146, 46, 0.16);
+  outline: none;
+}
+
+.festive-music-next svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+/* ── HERO PORTRAIT BOTANICAL HOLLY & PINE CORNER SWAG ── */
+.festive-portrait-swag {
+  position: absolute;
+  top: -16px;
+  right: -14px;
+  width: 112px;
+  height: 112px;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transform: scale(0.92) rotate(-6deg);
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  filter: drop-shadow(0 6px 14px rgba(16, 28, 22, 0.24));
+}
+
+html[data-festive="on"] .festive-portrait-swag {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+html[data-festive="on"] .hero-image::before {
+  background: linear-gradient(135deg, var(--festive-crimson) 0%, var(--festive-gold) 50%, var(--festive-pine) 100%);
+  opacity: 0.24;
+}
+
+html[data-festive="on"] .hero-image img {
+  border-color: rgba(198, 146, 46, 0.58);
+  box-shadow:
+    0 24px 48px rgba(25, 22, 18, 0.16),
+    0 0 0 1px rgba(198, 146, 46, 0.24);
+}
+
+html[data-festive="on"][data-theme="dark"] .hero-image img {
+  border-color: rgba(230, 180, 80, 0.52);
+  box-shadow:
+    0 26px 56px rgba(0, 0, 0, 0.45),
+    0 0 28px rgba(230, 180, 80, 0.12);
+}
+
+/* ── EDITORIAL SEASONAL ACCENTS ON CARDS, LABELS & BUTTONS ── */
+html[data-festive="on"] .section-label::after {
+  background: linear-gradient(90deg, var(--festive-gold) 0%, var(--festive-pine) 100%);
+  opacity: 0.65;
+}
+
+html[data-festive="on"] .visual-index figure {
+  border-color: rgba(198, 146, 46, 0.24);
+}
+
+html[data-festive="on"] .highlight-box {
+  border-left-color: var(--festive-gold);
+  background: linear-gradient(135deg, rgba(158, 42, 43, 0.08) 0%, rgba(25, 83, 66, 0.07) 100%);
+}
+
+html[data-festive="on"] .edu-icon,
+html[data-festive="on"] .contact-item .ci-icon {
+  background: linear-gradient(135deg, var(--festive-pine) 0%, #12372c 100%);
+  color: #fffaf0;
+}
+
+html[data-festive="on"] .btn-primary:hover,
+html[data-festive="on"] .form-submit:hover {
+  background: linear-gradient(135deg, var(--festive-crimson) 0%, #7d1f20 100%);
+  border-color: var(--festive-crimson);
+  color: #fffaf0;
+}
+
+/* ── FESTIVE FOOTER RIBBON & SEASON'S GREETINGS ── */
+html[data-festive="on"] footer {
+  background: linear-gradient(135deg, #102620 0%, #18362d 52%, #24191b 100%);
+  border-top: 1px solid rgba(230, 180, 80, 0.35);
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 2.35rem 1.5rem;
+}
+
+.festive-footer-note {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.02rem;
+  letter-spacing: 0.01em;
+  color: #f6dc9b;
+}
+
+html[data-festive="on"] .festive-footer-note {
+  display: inline-flex;
+}
+
+.festive-footer-note svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+/* ── LANDING PAGE SEASONAL ACCENTS ── */
+.festive-landing-kicker {
+  display: none;
+  align-items: center;
+  gap: 0.65rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--festive-crimson);
+  font-weight: 600;
+}
+
+html[data-festive="on"] .festive-landing-kicker {
+  display: inline-flex;
+}
+
+.festive-landing-kicker svg {
+  width: 16px;
+  height: 16px;
+  color: var(--festive-pine);
+}
+
+html[data-festive="on"] .landing-tagline span {
+  background: linear-gradient(135deg, var(--festive-crimson) 0%, var(--festive-gold) 52%, var(--festive-pine) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+html[data-festive="on"] .landing-button {
+  background: linear-gradient(135deg, var(--festive-pine) 0%, #103228 100%);
+  border: 1px solid rgba(198, 146, 46, 0.45);
+}
+
+html[data-festive="on"] .landing-button:hover {
+  background: linear-gradient(135deg, var(--festive-crimson) 0%, #7d1f20 100%);
+}
+
+/* ── RESPONSIVE DISCIPLINE (Respect 15% mobile sticky cap & clean framing) ── */
+@media (max-width: 900px) {
+  .festive-garland {
+    height: 36px;
+  }
+  html[data-festive="on"] nav:not(.topbar) {
+    top: calc(1.2rem + env(safe-area-inset-top, 0px));
+  }
+  .festive-portrait-swag {
+    width: 92px;
+    height: 92px;
+    top: -12px;
+    right: -10px;
+  }
+}
+
+@media (max-width: 560px) {
+  .festive-garland {
+    height: 28px;
+  }
+  html[data-festive="on"] nav:not(.topbar) {
+    top: calc(1.05rem + env(safe-area-inset-top, 0px));
+  }
+  html[data-festive="on"] .topbar {
+    margin-top: 1.45rem;
+  }
+  .festive-toggle {
+    width: 36px;
+    height: 36px;
+  }
+  .festive-music-dock {
+    height: 40px;
+    max-width: min(230px, calc(100vw - 1.5rem));
+    right: max(0.75rem, env(safe-area-inset-right, 0px));
+    bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  }
+  .festive-music-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .festive-music-title {
+    font-size: 0.74rem;
+    max-width: 118px;
+  }
+  html[data-festive="on"] .hero-image {
+    max-width: 320px;
+  }
+  .festive-portrait-swag {
+    width: 78px;
+    height: 78px;
+    top: -10px;
+    right: -10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festive-bulb {
+    animation: none !important;
+  }
+  .festive-snow-canvas {
+    display: none !important;
+  }
+  .festive-music-dock[data-playing="true"] .festive-music-bars span {
+    animation: none !important;
+    transform: none !important;
+  }
+}
