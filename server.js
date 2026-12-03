@@ -87,6 +87,7 @@ app.use('/api/contact', contactRoutes);
 app.use('/api/donations', donationRoutes);
 
 // ── STATIC FILES ──
+app.use(express.static(__dirname + '/public'));
 app.use(express.static(__dirname));
 
 // ── HEALTH CHECK ──

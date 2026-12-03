@@ -47,6 +47,11 @@
   to = "/donate.html"
   status = 200
 
+[[redirects]]
+  from = "/assets/aistudio/*"
+  to = "/public/assets/aistudio/:splat"
+  status = 200
+
 # Offline PWA headers
 [[headers]]
   for = "/sw.js"

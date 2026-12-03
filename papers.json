@@ -1,1 +1,21 @@
-[]
+[
+  {
+    "title": "On Coordination Failure in Undefined Bilateral Relationships: Global Games, Bayesian Persuasion, Free-Boundary Problems, and a Mechanism for the Resolution of Situationships",
+    "authors": ["Edrean Ochieng"],
+    "year": 2026,
+    "venue": "Department of Mechanical & Manufacturing Engineering, University of Nairobi · October 25, 2026",
+    "abstract": "A situationship is a bilateral relationship in which both agents behave as partners and neither has proposed a label. We show that it is an equilibrium phenomenon sustained by four independent mechanisms, and we construct a mechanism that eliminates it. (i) Defining the relationship is a supermodular coordination game whose equilibrium set is a complete lattice; the situationship is its least element and is risk-dominant whenever the rejection cost ρ exceeds the gain from a label θ. (ii) Under vanishing private noise, iterated deletion of strictly dominated strategies selects a unique monotone profile with threshold θ* = ρ so the situationship is the only rationalizable outcome on that region (Carlsson and van Damme). (iii) An agent who prefers the status quo optimally sends mixed signals; the sender's value is the concave envelope of a step function, attained as a two-point splitting of the prior that retains the receiver with probability μ₀/μ*. (iv) In continuous time, the posterior that the other agent is serious is a Wonham diffusion, and the optimal time to ask solves a free-boundary problem whose value function we obtain in closed form; separately, commitment is an irreversible real option exercised only above β/(β − 1) ≈ 2.95 times its cost. Finally, a mutual-reveal mechanism makes truthful reporting weakly dominant, eliminates the rejection cost, and attains the information-theoretic lower bound on leakage among all mechanisms implementing mutual commitment.",
+    "pdfUrl": "/assets/aistudio/Situationship_research_paper_e6cc493c.pdf",
+    "links": [
+      {
+        "label": "Read Full Paper (PDF)",
+        "url": "/assets/aistudio/Situationship_research_paper_e6cc493c.pdf"
+      },
+      {
+        "label": "Download PDF",
+        "url": "/assets/aistudio/Situationship_research_paper_e6cc493c.pdf",
+        "download": "Situationship_Research_Paper_Edrean_Ochieng.pdf"
+      }
+    ]
+  }
+]

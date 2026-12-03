@@ -330,6 +330,16 @@
 
     const venue = getPaperText(paper.venue, 'venue', paperNumber);
     const abstract = getPaperText(paper.abstract, 'abstract', paperNumber);
+    const rawPdfUrl = getPaperText(paper.pdfUrl, 'pdfUrl', paperNumber);
+    let pdfUrl = '';
+    if (rawPdfUrl) {
+      const parsedPdf = new URL(rawPdfUrl, document.baseURI);
+      if (parsedPdf.protocol !== 'http:' && parsedPdf.protocol !== 'https:') {
+        throw new TypeError(`Paper ${paperNumber}: "pdfUrl" must use HTTP or HTTPS.`);
+      }
+      pdfUrl = parsedPdf.href;
+    }
+
     const links = paper.links === undefined ? [] : paper.links;
     if (!Array.isArray(links)) {
       throw new TypeError(`Paper ${paperNumber}: "links" must be an array.`);
@@ -341,6 +351,7 @@
       year,
       venue,
       abstract,
+      pdfUrl,
       links: links.map((link, linkIndex) => {
         const linkNumber = linkIndex + 1;
         if (!link || typeof link !== 'object' || Array.isArray(link)) {
@@ -348,6 +359,7 @@
         }
         const label = getPaperText(link.label, 'link label', paperNumber);
         const linkUrl = getPaperText(link.url, 'link URL', paperNumber);
+        const download = getPaperText(link.download, 'link download', paperNumber);
         if (!label || !linkUrl) {
           throw new TypeError(`Paper ${paperNumber}, link ${linkNumber} needs a label and URL.`);
         }
@@ -355,7 +367,7 @@
         if (url.protocol !== 'http:' && url.protocol !== 'https:') {
           throw new TypeError(`Paper ${paperNumber}, link ${linkNumber} must use HTTP or HTTPS.`);
         }
-        return { label, url: url.href };
+        return { label, url: url.href, download };
       }),
     };
   }
@@ -385,13 +397,50 @@
       const anchor = document.createElement('a');
       anchor.className = 'paper-link';
       anchor.href = link.url;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
+      if (link.download) {
+        anchor.download = link.download;
+      } else {
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+      }
       anchor.textContent = link.label;
       item.appendChild(anchor);
       links.appendChild(item);
     });
-    links.hidden = paper.links.length === 0;
+
+    if (paper.pdfUrl) {
+      const previewItem = document.createElement('li');
+      const previewBtn = document.createElement('button');
+      previewBtn.type = 'button';
+      previewBtn.className = 'paper-preview-btn';
+      previewBtn.setAttribute('aria-expanded', 'false');
+      previewBtn.textContent = 'Preview PDF';
+      previewItem.appendChild(previewBtn);
+      links.appendChild(previewItem);
+
+      const viewer = document.createElement('div');
+      viewer.className = 'paper-pdf-viewer';
+      viewer.hidden = true;
+
+      previewBtn.addEventListener('click', () => {
+        const willOpen = viewer.hidden;
+        if (willOpen && !viewer.querySelector('iframe')) {
+          const frame = document.createElement('iframe');
+          frame.className = 'paper-pdf-frame';
+          frame.src = `${paper.pdfUrl}#view=FitH`;
+          frame.title = `PDF preview: ${paper.title}`;
+          frame.loading = 'lazy';
+          viewer.appendChild(frame);
+        }
+        viewer.hidden = !willOpen;
+        previewBtn.setAttribute('aria-expanded', String(willOpen));
+        previewBtn.textContent = willOpen ? 'Hide PDF Preview' : 'Preview PDF';
+      });
+
+      entry.querySelector('article')?.appendChild(viewer);
+    }
+
+    links.hidden = paper.links.length === 0 && !paper.pdfUrl;
     return entry;
   }
 
