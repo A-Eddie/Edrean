@@ -23,6 +23,12 @@ import {
   createAimReticleModel,
   createArenaEnvironment,
 } from './models3d.js';
+import {
+  createNairobiEnvironment,
+  createCaptureZoneModel,
+  createDestructibleTargetModel,
+  createWarheadPickupModel,
+} from './nairobi3d.js';
 import { createSpawnBeamMaterial, createShockwaveRingMaterial } from './shaders3d.js';
 
 const MAX_PROJECTILES_3D = 128;
@@ -127,11 +133,69 @@ export function createGameRenderer3D(canvas) {
   roverLight.position.set(0, 1.85, 0);
   scene.add(roverLight);
 
-  // ── SHARED ASSETS & ROBOTICS TEST BAY ARCHITECTURE ──
+  // ── SHARED ASSETS & DUAL THEATER ARCHITECTURE (ROBOTICS BAY + NAIROBI CITY) ──
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
   const assets = createSharedAssets(maxAniso);
   const arenaEnv = createArenaEnvironment(assets, maxAniso);
   scene.add(arenaEnv.group);
+
+  const nairobiEnv = createNairobiEnvironment(assets, maxAniso);
+  nairobiEnv.group.visible = false;
+  scene.add(nairobiEnv.group);
+
+  // ── NAIROBI WARRING TASK 3D STRUCTURES (Capture Zone & Destructible Siege Targets) ──
+  const captureZoneModel = createCaptureZoneModel(assets);
+  captureZoneModel.visible = false;
+  scene.add(captureZoneModel);
+
+  const taskTargetContainer = new THREE.Group();
+  scene.add(taskTargetContainer);
+  const activeTaskTargetMeshes = new Map();
+  const seenTaskTargetIds = new Set();
+
+  let currentMapId = 'bay';
+  function applyTheaterEnvironment(mapId) {
+    const nextMap = mapId === 'nairobi' ? 'nairobi' : 'bay';
+    if (nextMap === currentMapId) return;
+    currentMapId = nextMap;
+    const isNairobi = nextMap === 'nairobi';
+    arenaEnv.group.visible = !isNairobi;
+    nairobiEnv.group.visible = isNairobi;
+
+    if (isNairobi) {
+      scene.background.setHex(0x1b263b);
+      scene.fog.color.setHex(0x1b263b);
+      scene.fog.density = 0.0085;
+      hemiLight.color.setHex(0x95b8eb);
+      hemiLight.groundColor.setHex(0x463226);
+      hemiLight.intensity = 0.96;
+      keyLight.color.setHex(0xffd6a5);
+      keyLight.intensity = 2.65;
+      keyLight.position.set(20, 24, 16);
+      rimLight.color.setHex(0x78a8ff);
+      rimLight.intensity = 1.1;
+      gantryLightL.intensity = 1.6;
+      gantryLightR.intensity = 1.6;
+      dustMat.color.setHex(0xffd2a0);
+      dustMat.opacity = 0.28;
+    } else {
+      scene.background.setHex(0x0c121a);
+      scene.fog.color.setHex(0x0c121a);
+      scene.fog.density = 0.013;
+      hemiLight.color.setHex(0x88bef2);
+      hemiLight.groundColor.setHex(0x1a1613);
+      hemiLight.intensity = 0.72;
+      keyLight.color.setHex(0xffebd0);
+      keyLight.intensity = 2.38;
+      keyLight.position.set(16, 26, 14);
+      rimLight.color.setHex(0x6dbaff);
+      rimLight.intensity = 1.24;
+      gantryLightL.intensity = 2.2;
+      gantryLightR.intensity = 2.2;
+      dustMat.color.setHex(0xffddb0);
+      dustMat.opacity = 0.42;
+    }
+  }
 
   // ── PLAYER ROVER + DYNAMIC 3D MUZZLE FLASH STARBURST + DASH AFTERIMAGES ──
   const roverModel = createPlayerRoverModel(assets);
@@ -329,7 +393,7 @@ export function createGameRenderer3D(canvas) {
   const pickupContainer = new THREE.Group();
   scene.add(pickupContainer);
   const activePickupMeshes = new Map();
-  const recycledPickups = { signal: [], repair: [] };
+  const recycledPickups = { signal: [], repair: [], warhead: [] };
 
   function acquirePickupMesh(id, kind) {
     let entry = activePickupMeshes.get(id);
@@ -339,7 +403,12 @@ export function createGameRenderer3D(canvas) {
       recycledPickups[entry.kind]?.push(entry.group);
     }
     const pool = recycledPickups[kind] || recycledPickups.signal;
-    const group = pool.length > 0 ? pool.pop() : createPickupModel(kind, assets);
+    const group =
+      pool.length > 0
+        ? pool.pop()
+        : kind === 'warhead'
+        ? createWarheadPickupModel(assets)
+        : createPickupModel(kind, assets);
     group.visible = true;
     pickupContainer.add(group);
     entry = { group, kind };
@@ -404,6 +473,7 @@ export function createGameRenderer3D(canvas) {
   let hasRendered = false;
   let lastRenderTime = 0;
   let lastPhase = 'title';
+  let lastCamMapId = 'bay';
   let currentWidth = 900;
   let currentHeight = 540;
   let prevRoverYaw = 0;
@@ -788,6 +858,104 @@ export function createGameRenderer3D(canvas) {
     }
   }
 
+  function updateNairobiTasks(state) {
+    const t = state.time || 0;
+    const task = state.phase !== 'title' && state.mapId === 'nairobi' ? state.activeTask : null;
+
+    // 1. Capture Zone Beacon (OP 01: Secure KICC Relay)
+    if (task && task.kind === 'capture' && task.zone && !task.completed) {
+      const z = task.zone;
+      const pos = world2DTo3D(z.x, z.y, 0);
+      captureZoneModel.visible = true;
+      captureZoneModel.position.set(pos.x, 0, pos.z);
+
+      const radius3d = Math.max(1.2, z.radius * WORLD_SCALE);
+      const { zoneRings, outerMat, fillDisc, fillMat, orb, orbMat, rotor } = captureZoneModel.userData;
+      zoneRings.scale.set(radius3d, 1, radius3d);
+
+      const frac = Math.max(0.05, Math.min(1, task.progress / Math.max(0.01, task.goal)));
+      fillDisc.scale.setScalar(0.08 + frac * 0.92);
+
+      const zoneHex = z.contested ? 0xff6b4a : z.playerInside ? 0x38d4a4 : 0xf5b842;
+      outerMat.color.setHex(zoneHex);
+      outerMat.opacity = 0.72 + Math.sin(t * 5.2) * 0.16;
+      fillMat.color.setHex(z.contested ? 0xff7c54 : 0x38d4a4);
+      fillMat.opacity = z.playerInside ? 0.32 : 0.16;
+
+      orb.rotation.y = t * 2.6;
+      orb.position.y = 1.72 + Math.sin(t * 3.4) * 0.1;
+      orbMat.color.setHex(zoneHex);
+      orbMat.emissive.setHex(zoneHex);
+      rotor.rotation.y = -t * 1.9;
+      rotor.rotation.x = Math.PI / 3 + Math.sin(t * 2) * 0.2;
+    } else {
+      captureZoneModel.visible = false;
+    }
+
+    // 2. Destructible Siege Targets (Jammer Towers, Siege Turrets, Command Citadels)
+    seenTaskTargetIds.clear();
+    if (task && task.kind === 'destroy' && task.targets?.length) {
+      for (let i = 0; i < task.targets.length; i++) {
+        const tgt = task.targets[i];
+        if (tgt.destroyed) continue;
+        seenTaskTargetIds.add(tgt.id);
+
+        let entry = activeTaskTargetMeshes.get(tgt.id);
+        if (!entry || entry.kind !== tgt.kind) {
+          if (entry) {
+            taskTargetContainer.remove(entry.group);
+          }
+          const group = createDestructibleTargetModel(tgt.kind, assets);
+          taskTargetContainer.add(group);
+          entry = { group, kind: tgt.kind, x: tgt.x, y: tgt.y };
+          activeTaskTargetMeshes.set(tgt.id, entry);
+        }
+
+        const group = entry.group;
+        const pos = world2DTo3D(tgt.x, tgt.y, 0);
+        group.position.set(pos.x, 0, pos.z);
+        entry.x = pos.x;
+        entry.z = pos.z;
+
+        const { spinner, turretHead, laserSight, laserMat, healthBar, flashTargets } = group.userData;
+        if (spinner) {
+          spinner.rotation.y = t * 2.8 + i;
+        }
+        if (turretHead) {
+          turretHead.rotation.y = simAngleToYaw(tgt.aimAngle || 0);
+        }
+        if (laserSight) {
+          const telegraphing = tgt.telegraphTimer > 0;
+          laserSight.visible = telegraphing;
+          if (telegraphing && laserMat) {
+            laserMat.opacity = 0.5 + 0.45 * Math.abs(Math.sin(t * 28));
+          }
+        }
+        if (healthBar) {
+          healthBar.visible = true;
+          const frac = Math.max(0.04, Math.min(1, tgt.hp / Math.max(1, tgt.maxHp)));
+          const { fill, fillMat } = healthBar.userData;
+          fill.scale.x = frac;
+          fillMat.color.setHex(frac > 0.55 ? 0xf5b842 : frac > 0.25 ? 0xe67e46 : 0xff4d4d);
+          healthBar.quaternion.copy(camera.quaternion);
+        }
+        if (flashTargets) {
+          applyFlash(flashTargets, tgt.hitFlashTimer > 0);
+        }
+      }
+    }
+
+    for (const [id, entry] of activeTaskTargetMeshes.entries()) {
+      if (!seenTaskTargetIds.has(id)) {
+        if (state.phase === 'playing' && entry.x !== undefined && entry.z !== undefined) {
+          spawnShockwave(entry.x, entry.z, 0xf5b842, 4.4, 0.45);
+        }
+        taskTargetContainer.remove(entry.group);
+        activeTaskTargetMeshes.delete(id);
+      }
+    }
+  }
+
   function updateProjectiles(state) {
     let idx = 0;
     const pBullets = state.projectiles || [];
@@ -871,9 +1039,19 @@ export function createGameRenderer3D(canvas) {
       }
     }
 
-    // Subtle slow bridge crane hoist trolley patrol along the north overhead rail
-    if (arenaEnv.hoistTrolley) {
+    // Subtle slow bridge crane hoist trolley patrol along the north overhead rail (Bay)
+    if (arenaEnv.hoistTrolley && currentMapId === 'bay') {
       arenaEnv.hoistTrolley.position.x = Math.sin(t * 0.14) * 7.2;
+    }
+
+    // Elevated Nairobi Expressway commuter traffic gliding smoothly across the viaduct
+    if (currentMapId === 'nairobi' && nairobiEnv.movingTraffic) {
+      for (let i = 0; i < nairobiEnv.movingTraffic.length; i++) {
+        const car = nairobiEnv.movingTraffic[i];
+        car.position.x += car.userData.dir * car.userData.speed * dt;
+        if (car.position.x > 35) car.position.x = -35;
+        if (car.position.x < -35) car.position.x = 35;
+      }
     }
 
     // Update pooled 3D expanding ground shockwave rings
@@ -908,19 +1086,31 @@ export function createGameRenderer3D(canvas) {
   function updateCamera(state, dt) {
     const aspect = camera.aspect || 1.6;
     const narrowFactor = aspect < 1.0 ? Math.min(1.55, 1.05 / Math.max(0.45, aspect)) : 1.0;
+    const isNairobi = state.mapId === 'nairobi';
+    const mapSwitched = lastCamMapId !== state.mapId;
 
     if (state.phase === 'title') {
       const orbitAngle = state.time * 0.15;
       const radius = 17.8 * narrowFactor;
-      const height = 10.4 * narrowFactor;
-      scratchCamGoal.set(
-        Math.sin(orbitAngle) * radius - 3.6,
-        height,
-        Math.cos(orbitAngle) * radius * 0.5 + 9.6
-      );
-      scratchLookGoal.set(-2.2, 1.0, -1.0);
+      if (isNairobi) {
+        // Low dramatic hero angle framing the Nairobi CBD intersection, Kenyan Expressway gantry sign, KICC, and Times Tower on the open right two-thirds
+        scratchCamGoal.set(
+          Math.sin(orbitAngle) * 5.2 - 4.4,
+          6.4 * narrowFactor,
+          Math.cos(orbitAngle) * 2.2 + 15.6 * narrowFactor
+        );
+        scratchLookGoal.set(1.6, 5.0, -13.0);
+      } else {
+        const height = 10.4 * narrowFactor;
+        scratchCamGoal.set(
+          Math.sin(orbitAngle) * radius - 3.6,
+          height,
+          Math.cos(orbitAngle) * radius * 0.5 + 9.6
+        );
+        scratchLookGoal.set(-2.2, 1.0, -1.0);
+      }
 
-      if (!camInitialized || lastPhase !== 'title') {
+      if (!camInitialized || lastPhase !== 'title' || mapSwitched) {
         camCurrentPos.copy(scratchCamGoal);
         camCurrentLook.copy(scratchLookGoal);
         camInitialized = true;
@@ -929,7 +1119,7 @@ export function createGameRenderer3D(canvas) {
         camCurrentPos.lerp(scratchCamGoal, alpha);
         camCurrentLook.lerp(scratchLookGoal, alpha);
       }
-      camera.fov += (43 - camera.fov) * (1 - Math.exp(-6 * dt));
+      camera.fov += ((isNairobi ? 46 : 43) - camera.fov) * (1 - Math.exp(-6 * dt));
     } else {
       const pPos = world2DTo3D(state.player.x, state.player.y, 0);
       const followX = pPos.x * 0.36;
@@ -937,21 +1127,30 @@ export function createGameRenderer3D(canvas) {
       const shakeX = (state.shakeX || 0) * WORLD_SCALE * 1.45;
       const shakeZ = (state.shakeY || 0) * WORLD_SCALE * 1.45;
 
-      const baseHeight = 16.2 * narrowFactor;
-      const baseBack = 16.6 * narrowFactor;
+      // On Nairobi, tilt slightly lower and step back subtly so the Expressway gantry sign & KICC skyline frame the northern horizon cleanly
+      const baseHeight = (isNairobi ? 13.8 : 16.2) * narrowFactor;
+      const baseBack = (isNairobi ? 18.6 : 16.6) * narrowFactor;
+      const lookY = isNairobi ? 1.25 : 0.65;
+      const lookZOff = isNairobi ? -2.4 : -1.2;
 
       scratchCamGoal.set(followX + shakeX, baseHeight, followZ + baseBack + shakeZ);
-      scratchLookGoal.set(followX * 0.9 + shakeX * 0.4, 0.65, followZ * 0.85 - 1.2 + shakeZ * 0.4);
+      scratchLookGoal.set(followX * 0.9 + shakeX * 0.4, lookY, followZ * 0.85 + lookZOff + shakeZ * 0.4);
 
-      const alpha = lastPhase === 'title' ? 1 - Math.exp(-9 * dt) : 1 - Math.exp(-8.5 * dt);
-      camCurrentPos.lerp(scratchCamGoal, alpha);
-      camCurrentLook.lerp(scratchLookGoal, alpha);
+      if (mapSwitched) {
+        camCurrentPos.copy(scratchCamGoal);
+        camCurrentLook.copy(scratchLookGoal);
+      } else {
+        const alpha = lastPhase === 'title' ? 1 - Math.exp(-9 * dt) : 1 - Math.exp(-8.5 * dt);
+        camCurrentPos.lerp(scratchCamGoal, alpha);
+        camCurrentLook.lerp(scratchLookGoal, alpha);
+      }
 
-      const targetFov = state.player.dashTimer > 0 ? 46.5 : 43;
+      const targetFov = state.player.dashTimer > 0 ? 47.5 : isNairobi ? 44.5 : 43;
       camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-10 * dt));
     }
 
     lastPhase = state.phase;
+    lastCamMapId = state.mapId;
     camera.position.copy(camCurrentPos);
     camera.lookAt(camCurrentLook);
     camera.updateProjectionMatrix();
@@ -980,9 +1179,11 @@ export function createGameRenderer3D(canvas) {
     const dt = lastRenderTime ? Math.min(0.05, Math.max(0.001, (now - lastRenderTime) / 1000)) : 1 / 60;
     lastRenderTime = now;
 
+    applyTheaterEnvironment(state.mapId);
     updateRover(state, dt);
     updateEnemies(state);
     updatePickups(state);
+    updateNairobiTasks(state);
     updateProjectiles(state);
     updateParticles(state);
     updateEffects(state, dt);
@@ -1018,6 +1219,7 @@ export function createGameRenderer3D(canvas) {
   function dispose() {
     if (composer) composer.dispose();
     arenaEnv.dispose();
+    nairobiEnv.dispose();
     assets.dispose();
     boltCoreGeo.dispose();
     boltCoreMat.dispose();

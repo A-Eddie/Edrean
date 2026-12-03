@@ -2,7 +2,7 @@
 // Precaches the complete game engine, photorealistic robotics bay assets, icons, and portfolio entry
 // so both /game and /main remain fully playable with zero internet connection.
 
-const CACHE_VERSION = 'cb-offline-v9';
+const CACHE_VERSION = 'cb-offline-v10';
 
 const PRECACHE_ASSETS = [
   '/game',
@@ -35,6 +35,8 @@ const PRECACHE_ASSETS = [
   '/vendor/three/addons/shaders/LuminosityHighPassShader.js',
   '/vendor/three/addons/shaders/OutputShader.js',
   '/game/game.css',
+  '/game/nairobi-tasks.js',
+  '/game/nairobi3d.js',
   '/game/engine.js',
   '/game/assets.js',
   '/game/beats.js',

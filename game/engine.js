@@ -1,6 +1,27 @@
 // Circuit Breaker — Pure headless simulation engine & state machine
 // Zero DOM, Canvas, or Web Audio dependencies so it runs deterministically in both browsers and Node tests.
 
+import {
+  MAPS,
+  MAP_ORDER,
+  NAIROBI_OPERATIONS,
+  resolveMapId,
+  getNairobiOperationSpec,
+  createNairobiTaskState,
+  formatTaskProgressLabel,
+  getTaskFraction,
+} from './nairobi-tasks.js';
+
+export {
+  MAPS,
+  MAP_ORDER,
+  NAIROBI_OPERATIONS,
+  resolveMapId,
+  getNairobiOperationSpec,
+  formatTaskProgressLabel,
+  getTaskFraction,
+};
+
 export const WORLD_W = 900;
 export const WORLD_H = 540;
 export const ARENA_PAD = 34;
@@ -256,6 +277,7 @@ function createAmbientDrones(rng) {
 export function createGameState(options = {}) {
   const seed = options.seed ?? ((Date.now() ^ 0x9e3779b9) >>> 0);
   const difficulty = DIFFICULTIES[options.difficulty] ? options.difficulty : 'standard';
+  const mapId = resolveMapId(options.mapId);
   const diffSpec = DIFFICULTIES[difficulty];
   const rng = createRng(seed);
 
@@ -264,6 +286,7 @@ export function createGameState(options = {}) {
     outcome: null, // null | 'victory' | 'defeat'
     endless: false,
     difficulty,
+    mapId,
     seed,
     rng,
     time: 0,
@@ -284,6 +307,7 @@ export function createGameState(options = {}) {
     comboTimer: 0,
     kills: 0,
     nodesCollected: 0,
+    tasksCompleted: 0,
     damageTaken: 0,
 
     wave: 1,
@@ -292,6 +316,7 @@ export function createGameState(options = {}) {
     waveSpawnQueue: [],
     waveSpawnInterval: 0.75,
     waveSpawnTimer: 0,
+    activeTask: null,
 
     player: {
       x: WORLD_W * 0.5,
@@ -401,17 +426,53 @@ function queueWave(state, waveNumber) {
   state.waveSpawnQueue = getWaveComposition(waveNumber, state.difficulty);
   state.waveSpawnInterval = Math.max(0.36, 0.92 - (waveNumber - 1) * 0.08 - (diff.id === 'overclock' ? 0.08 : 0));
   state.waveSpawnTimer = 0.2;
-  state.waveBannerText = waveNumber > VICTORY_WAVE ? `OVERDRIVE WAVE ${waveNumber}` : `WAVE ${waveNumber} OF ${VICTORY_WAVE}`;
-  state.waveBannerTimer = 2.0;
+
+  if (state.mapId === 'nairobi') {
+    const task = createNairobiTaskState(waveNumber, () => state.nextEntityId++);
+    state.activeTask = task;
+    state.waveBannerText = `${task.code} · ${task.district} — ${task.title}`;
+    state.waveBannerTimer = 2.8;
+
+    // Clear old objective warheads from any prior sector
+    state.pickups = state.pickups.filter((pk) => pk.kind !== 'warhead');
+
+    if (task.kind === 'collect') {
+      const spec = getNairobiOperationSpec(waveNumber);
+      const drops = spec.initialDrops || [];
+      for (let i = 0; i < Math.min(drops.length, task.requiredCount); i++) {
+        spawnPickup(state, 'warhead', drops[i].x, drops[i].y);
+      }
+      // If higher endless loop needs extra cores, place them cleanly in open intersections
+      for (let extra = drops.length; extra < task.requiredCount; extra++) {
+        spawnPickup(
+          state,
+          'warhead',
+          WORLD_W * 0.25 + state.rng() * WORLD_W * 0.5,
+          WORLD_H * 0.22 + state.rng() * WORLD_H * 0.56
+        );
+      }
+    }
+  } else {
+    state.activeTask = null;
+    state.waveBannerText = waveNumber > VICTORY_WAVE ? `OVERDRIVE WAVE ${waveNumber}` : `WAVE ${waveNumber} OF ${VICTORY_WAVE}`;
+    state.waveBannerTimer = 2.0;
+  }
 
   // Spawn an initial Signal Node in the open arena so the player has an immediate spatial goal
   spawnPickup(state, 'signal', WORLD_W * 0.28 + state.rng() * WORLD_W * 0.44, WORLD_H * 0.25 + state.rng() * WORLD_H * 0.5);
 }
 
-export function startRun(state, difficulty = state.difficulty) {
+export function selectMap(state, mapId) {
+  const nextMap = resolveMapId(mapId);
+  state.mapId = nextMap;
+  return nextMap;
+}
+
+export function startRun(state, difficulty = state.difficulty, mapId = state.mapId) {
   const diffKey = DIFFICULTIES[difficulty] ? difficulty : 'standard';
   const diff = DIFFICULTIES[diffKey];
   state.difficulty = diffKey;
+  state.mapId = resolveMapId(mapId);
   state.phase = 'playing';
   state.outcome = null;
   state.endless = false;
@@ -427,8 +488,10 @@ export function startRun(state, difficulty = state.difficulty) {
   state.comboTimer = 0;
   state.kills = 0;
   state.nodesCollected = 0;
+  state.tasksCompleted = 0;
   state.damageTaken = 0;
   state.activeAttackTokens = 0;
+  state.activeTask = null;
   state.endSnapshot = null;
 
   const p = state.player;
@@ -498,6 +561,7 @@ export function returnToTitle(state) {
   state.hitstop = 0;
   state.trauma = 0;
   state.defeatBeatTimer = 0;
+  state.activeTask = null;
   state.enemies = [];
   state.projectiles = [];
   state.enemyProjectiles = [];
@@ -590,11 +654,11 @@ export function spawnPickup(state, kind, x, y) {
   const py = clamp(y, margin, WORLD_H - margin);
   const pickup = {
     id: state.nextEntityId++,
-    kind, // 'signal' | 'repair'
+    kind, // 'signal' | 'repair' | 'warhead'
     x: px,
     y: py,
-    radius: kind === 'repair' ? 12 : 11,
-    life: 14,
+    radius: kind === 'warhead' ? 14 : kind === 'repair' ? 12 : 11,
+    life: kind === 'warhead' ? 999 : 14,
     pulse: state.rng() * Math.PI * 2,
   };
   state.pickups.push(pickup);
@@ -614,12 +678,14 @@ function freezeEndSnapshot(state, outcome) {
   if (state.wave > state.bestWave) state.bestWave = state.wave;
   state.endSnapshot = {
     outcome,
+    mapId: state.mapId,
     score: Math.round(state.score),
     bestScore: Math.round(state.bestScore),
     wave: state.wave,
     bestWave: state.bestWave,
     kills: state.kills,
     nodesCollected: state.nodesCollected,
+    tasksCompleted: state.tasksCompleted,
     damageTaken: state.damageTaken,
     hullRemaining: state.player.hull,
     maxHull: state.player.maxHull,
@@ -735,6 +801,14 @@ function updateParticlesAndEffects(state, dt) {
   for (let i = 0; i < state.enemies.length; i++) {
     if (state.enemies[i].hitFlashTimer > 0) {
       state.enemies[i].hitFlashTimer = Math.max(0, state.enemies[i].hitFlashTimer - dt);
+    }
+  }
+  if (state.activeTask?.targets) {
+    for (let i = 0; i < state.activeTask.targets.length; i++) {
+      const tgt = state.activeTask.targets[i];
+      if (tgt.hitFlashTimer > 0) {
+        tgt.hitFlashTimer = Math.max(0, tgt.hitFlashTimer - dt);
+      }
     }
   }
 
@@ -1052,6 +1126,52 @@ export function stepSimulation(state, rawDt, input = {}) {
       }
     }
 
+    // Check collisions against Nairobi destructible warring targets (Jammers, Siege Turrets, Command Citadels)
+    if (!consumed && state.activeTask?.kind === 'destroy' && state.activeTask.targets.length > 0) {
+      const targets = state.activeTask.targets;
+      for (let tIdx = 0; tIdx < targets.length; tIdx++) {
+        const tgt = targets[tIdx];
+        if (tgt.destroyed) continue;
+        if (b.hitIds.includes(tgt.id)) continue;
+
+        const dx = b.x - tgt.x;
+        const dy = b.y - tgt.y;
+        const hitDist = b.radius + tgt.radius;
+        if (dx * dx + dy * dy <= hitDist * hitDist) {
+          b.hitIds.push(tgt.id);
+          tgt.hp = Math.max(0, tgt.hp - b.damage);
+          tgt.hitFlashTimer = 0.085;
+
+          if (tgt.hp <= 0) {
+            tgt.destroyed = true;
+            tgt.telegraphTimer = 0;
+            state.activeTask.progress += 1;
+            const gained = Math.round(260 * state.combo * diff.scoreMult);
+            state.score += gained;
+            state.combo = Math.min(5, state.combo + 1);
+            state.comboTimer = 4.5;
+            p.energy = Math.min(p.maxEnergy, p.energy + 18);
+            state.hitstop = Math.max(state.hitstop, 0.055);
+            state.trauma = Math.min(1, state.trauma + 0.45);
+            spawnParticleBurst(state, tgt.x, tgt.y, 24, '#F5B842', 85, 290, 4.2, 0.5, 'spark');
+            spawnFloatingText(state, tgt.x, tgt.y - 24, `${tgt.label} DOWN`, '#52C4A0');
+            spawnPickup(state, p.hull < p.maxHull ? 'repair' : 'signal', tgt.x, tgt.y);
+            events.push({ type: 'task_target_destroyed', targetKind: tgt.kind, label: tgt.label });
+          } else {
+            spawnParticleBurst(state, b.x, b.y, 7, '#F5B842', 50, 175, 2.6, 0.24, 'spark');
+            events.push({ type: 'task_target_hit', targetKind: tgt.kind });
+          }
+
+          if (b.pierceLeft > 0) {
+            b.pierceLeft -= 1;
+          } else {
+            consumed = true;
+            break;
+          }
+        }
+      }
+    }
+
     if (consumed) {
       state.projectiles.splice(i, 1);
     }
@@ -1313,7 +1433,23 @@ export function stepSimulation(state, rawDt, input = {}) {
     }
 
     if (d <= p.radius + pk.radius + 4) {
-      if (pk.kind === 'repair') {
+      if (pk.kind === 'warhead') {
+        if (state.activeTask?.kind === 'collect') {
+          state.activeTask.collected += 1;
+          state.activeTask.progress = state.activeTask.collected;
+        }
+        state.nodesCollected += 1;
+        state.combo = Math.min(5, state.combo + 1);
+        state.comboTimer = 4.8;
+        p.energy = Math.min(p.maxEnergy, p.energy + 40);
+        const bonus = Math.round(220 * state.combo * diff.scoreMult);
+        state.score += bonus;
+        const countLabel = state.activeTask?.kind === 'collect'
+          ? `CORE ${state.activeTask.collected}/${state.activeTask.requiredCount}`
+          : `+${bonus}`;
+        spawnFloatingText(state, pk.x, pk.y - 16, countLabel, '#52C4A0');
+        spawnParticleBurst(state, pk.x, pk.y, 16, '#52C4A0', 65, 210, 3.6, 0.42, 'spark');
+      } else if (pk.kind === 'repair') {
         if (p.hull < p.maxHull) {
           p.hull = Math.min(p.maxHull, p.hull + 1);
           spawnFloatingText(state, pk.x, pk.y - 12, '+1 HULL', '#38B288');
@@ -1338,11 +1474,126 @@ export function stepSimulation(state, rawDt, input = {}) {
     }
   }
 
+  // ── NAIROBI CITY WARRING TASK PROGRESSION & SIEGE TURRET LOGIC ──
+  if (state.phase === 'playing' && state.mapId === 'nairobi' && state.activeTask && !state.activeTask.completed) {
+    const task = state.activeTask;
+
+    if (task.kind === 'capture' && task.zone) {
+      const z = task.zone;
+      z.pulse += dt * 3.2;
+      const distToZone = Math.hypot(p.x - z.x, p.y - z.y);
+      z.playerInside = distToZone <= z.radius;
+
+      let enemyInside = false;
+      for (let i = 0; i < state.enemies.length; i++) {
+        const e = state.enemies[i];
+        if (e.state === 'dying' || e.spawnTimer > 0) continue;
+        if (Math.hypot(e.x - z.x, e.y - z.y) <= z.radius + 12) {
+          enemyInside = true;
+          break;
+        }
+      }
+      z.contested = z.playerInside && enemyInside;
+
+      if (z.playerInside) {
+        const rate = z.contested ? 0.55 : 1.0;
+        task.progress = Math.min(task.goal, task.progress + dt * rate);
+      }
+    } else if (task.kind === 'destroy' && task.targets.length > 0 && state.waveGraceTimer <= 0) {
+      // Active Nairobi siege turrets & command uplinks telegraph and fire plasma volleys
+      for (let i = 0; i < task.targets.length; i++) {
+        const tgt = task.targets[i];
+        if (tgt.destroyed || !tgt.fires) continue;
+        const aimToPlayer = Math.atan2(p.y - tgt.y, p.x - tgt.x);
+        if (tgt.telegraphTimer > 0) {
+          tgt.telegraphTimer -= dt;
+          if (tgt.telegraphTimer > 0.2) {
+            tgt.aimAngle = aimToPlayer;
+          }
+          if (tgt.telegraphTimer <= 0) {
+            const shotSpeed = tgt.kind === 'command' ? 355 : 325;
+            state.enemyProjectiles.push({
+              id: state.nextEntityId++,
+              x: tgt.x + Math.cos(tgt.aimAngle) * (tgt.radius + 6),
+              y: tgt.y + Math.sin(tgt.aimAngle) * (tgt.radius + 6),
+              vx: Math.cos(tgt.aimAngle) * shotSpeed,
+              vy: Math.sin(tgt.aimAngle) * shotSpeed,
+              angle: tgt.aimAngle,
+              radius: 6,
+              life: 2.3,
+              color: '#FF5454',
+            });
+            spawnParticleBurst(
+              state,
+              tgt.x + Math.cos(tgt.aimAngle) * tgt.radius,
+              tgt.y + Math.sin(tgt.aimAngle) * tgt.radius,
+              6,
+              '#FF5454',
+              45,
+              140,
+              2.6,
+              0.24,
+              'spark'
+            );
+            tgt.fireTimer = tgt.fireCooldown;
+            events.push({ type: 'enemy_fire' });
+          }
+        } else {
+          tgt.aimAngle = aimToPlayer;
+          tgt.fireTimer -= dt;
+          if (tgt.fireTimer <= 0) {
+            tgt.telegraphTimer = 0.58;
+            events.push({ type: 'telegraph', enemyType: 'sniper' });
+          }
+        }
+      }
+    }
+
+    // Check Nairobi Warring Task Completion!
+    const doneValue = task.kind === 'collect' ? task.collected : task.progress;
+    if (doneValue >= task.goal) {
+      task.completed = true;
+      state.tasksCompleted += 1;
+      const taskBonus = Math.round(task.rewardScore * diff.scoreMult);
+      state.score += taskBonus;
+      if (state.score > state.bestScore) state.bestScore = state.score;
+      if (p.hull < p.maxHull) {
+        p.hull = Math.min(p.maxHull, p.hull + 1);
+      }
+      p.energy = Math.min(p.maxEnergy, p.energy + 35);
+
+      // EMP shockwave clears active hostile stragglers on mission success
+      for (let i = 0; i < state.enemies.length; i++) {
+        const e = state.enemies[i];
+        if (e.state !== 'dying') {
+          releaseAttackToken(state, e);
+          e.state = 'dying';
+          e.dyingTimer = 0.28;
+          e.spinRate = 12;
+          spawnParticleBurst(state, e.x, e.y, 10, '#52C4A0', 60, 210, 3.2, 0.36, 'spark');
+        }
+      }
+      state.enemyProjectiles = [];
+      state.waveSpawnQueue = [];
+      state.trauma = Math.min(1, state.trauma + 0.32);
+      spawnFloatingText(state, p.x, p.y - 28, `${task.code} COMPLETE +${taskBonus}`, '#52C4A0');
+      events.push({ type: 'task_complete', code: task.code, title: task.title, bonus: taskBonus });
+      events.push({ type: 'wave_clear', wave: state.wave, bonus: taskBonus });
+
+      if (!state.endless && state.wave >= VICTORY_WAVE) {
+        freezeEndSnapshot(state, 'victory');
+        events.push({ type: 'victory' });
+      } else {
+        queueWave(state, state.wave + 1);
+      }
+    }
+  }
+
   // Track best score/wave continuously
   if (state.score > state.bestScore) state.bestScore = state.score;
   if (state.wave > state.bestWave) state.bestWave = state.wave;
 
-  // Check wave completion
+  // Check wave completion (Bay mode completes sector on enemy clear; Nairobi spawns reinforcements until Task completes)
   if (
     state.phase === 'playing' &&
     state.waveActive &&
@@ -1350,16 +1601,21 @@ export function stepSimulation(state, rawDt, input = {}) {
     state.waveSpawnQueue.length === 0 &&
     state.enemies.length === 0
   ) {
-    const waveBonus = Math.round(250 * state.wave * diff.scoreMult);
-    state.score += waveBonus;
-    if (state.score > state.bestScore) state.bestScore = state.score;
-    events.push({ type: 'wave_clear', wave: state.wave, bonus: waveBonus });
-
-    if (!state.endless && state.wave >= VICTORY_WAVE) {
-      freezeEndSnapshot(state, 'victory');
-      events.push({ type: 'victory' });
+    if (state.mapId === 'nairobi' && state.activeTask && !state.activeTask.completed) {
+      state.waveSpawnQueue = state.wave >= 3 ? ['swarmer', 'charger', 'sniper'] : ['swarmer', 'swarmer', 'sniper'];
+      state.waveSpawnTimer = 1.8;
     } else {
-      queueWave(state, state.wave + 1);
+      const waveBonus = Math.round(250 * state.wave * diff.scoreMult);
+      state.score += waveBonus;
+      if (state.score > state.bestScore) state.bestScore = state.score;
+      events.push({ type: 'wave_clear', wave: state.wave, bonus: waveBonus });
+
+      if (!state.endless && state.wave >= VICTORY_WAVE) {
+        freezeEndSnapshot(state, 'victory');
+        events.push({ type: 'victory' });
+      } else {
+        queueWave(state, state.wave + 1);
+      }
     }
   }
 

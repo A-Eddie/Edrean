@@ -7,13 +7,17 @@ import {
   WEAPONS,
   WEAPON_ORDER,
   DIFFICULTIES,
+  MAPS,
   createGameState,
+  selectMap,
   startRun,
   continueEndless,
   togglePause,
   returnToTitle,
   selectWeapon,
   stepSimulation,
+  formatTaskProgressLabel,
+  getTaskFraction,
 } from './engine.js';
 import { createGameAudio } from './audio.js';
 import { renderGame, initRendererAssets } from './renderer.js';
@@ -23,6 +27,7 @@ import { computeJoystickVector } from './joystick.js';
 
 const STORAGE_BEST_SCORE = 'cb_best_score_v1';
 const STORAGE_BEST_WAVE = 'cb_best_wave_v1';
+const STORAGE_MAP_KEY = 'cb_map_id_v1';
 
 function readStoredNumber(key) {
   try {
@@ -113,9 +118,17 @@ function buildShellMarkup(mode) {
             </div>
           </div>
 
-          <p class="cb-title-desc">
+          <p class="cb-title-desc" data-ref="titleDesc">
             Pilot a 3D CNC-machined pulse rover across an industrial robotics test bay with dynamic trending beats. Collect brass signal cores to charge piercing rail lances.
           </p>
+
+          <div class="cb-map-group" role="group" aria-label="Battle theater">
+            <button type="button" class="cb-map-btn" data-map="bay" aria-pressed="true">Robotics Bay</button>
+            <button type="button" class="cb-map-btn is-expansion" data-map="nairobi" aria-pressed="false">
+              <span>Nairobi City</span>
+              <span class="cb-map-tag">Warfare</span>
+            </button>
+          </div>
 
           <div class="cb-title-controls-row">
             <div class="cb-diff-group" role="group" aria-label="Difficulty">
@@ -204,6 +217,17 @@ function buildShellMarkup(mode) {
                 <path d="M3 3v5h5"></path>
               </svg>
             </button>
+          </div>
+        </div>
+
+        <div class="cb-task-strip" data-ref="taskBar" data-testid="nairobi-task-bar" role="status" aria-live="polite" hidden>
+          <div class="cb-task-row">
+            <span class="cb-task-code" data-ref="taskCode">OP 01 · KICC PLAZA</span>
+            <span class="cb-task-title" data-ref="taskTitle">SECURE KICC RELAY</span>
+            <span class="cb-task-status" data-ref="taskStatus">0% · HOLD ZONE</span>
+          </div>
+          <div class="cb-task-track" aria-hidden="true">
+            <div class="cb-task-fill" data-ref="taskFill"></div>
           </div>
         </div>
 
@@ -369,10 +393,16 @@ export function mountCircuitBreaker(container, options = {}) {
 
   const refs = {
     titleBest: root.querySelector('[data-ref="titleBest"]'),
+    titleDesc: root.querySelector('[data-ref="titleDesc"]'),
     titleOfflineSep: root.querySelector('[data-ref="titleOfflineSep"]'),
     titleOffline: root.querySelector('[data-ref="titleOffline"]'),
     titleBeatLabel: root.querySelector('[data-ref="titleBeatLabel"]'),
     hudBeatLabel: root.querySelector('[data-ref="hudBeatLabel"]'),
+    taskBar: root.querySelector('[data-ref="taskBar"]'),
+    taskCode: root.querySelector('[data-ref="taskCode"]'),
+    taskTitle: root.querySelector('[data-ref="taskTitle"]'),
+    taskStatus: root.querySelector('[data-ref="taskStatus"]'),
+    taskFill: root.querySelector('[data-ref="taskFill"]'),
     waveBanner: root.querySelector('[data-ref="waveBanner"]'),
     offlineBanner: root.querySelector('[data-ref="offlineBanner"]'),
     hullLabel: root.querySelector('[data-ref="hullLabel"]'),
@@ -405,12 +435,27 @@ export function mountCircuitBreaker(container, options = {}) {
   const closeIosBtn = root.querySelector('[data-action="close-ios-install"]');
   const playAgainBtn = root.querySelector('[data-action="play-again"]');
   const endlessBtn = root.querySelector('[data-action="endless"]');
+  const mapButtons = Array.from(root.querySelectorAll('.cb-map-btn'));
   const diffButtons = Array.from(root.querySelectorAll('.cb-diff-btn'));
   const weaponButtons = Array.from(root.querySelectorAll('.cb-weapon-slot'));
+
+  let initialMapId = 'bay';
+  try {
+    const savedMap = localStorage.getItem(STORAGE_MAP_KEY);
+    if (savedMap && MAPS[savedMap]) initialMapId = savedMap;
+  } catch {
+    initialMapId = 'bay';
+  }
+  const urlParams = new URLSearchParams(window.location.search);
+  const queryMap = urlParams.get('map');
+  if (queryMap && MAPS[queryMap]) {
+    initialMapId = queryMap;
+  }
 
   const audio = createGameAudio();
   const state = createGameState({
     difficulty: 'standard',
+    mapId: initialMapId,
     bestScore: readStoredNumber(STORAGE_BEST_SCORE),
     bestWave: readStoredNumber(STORAGE_BEST_WAVE),
   });
@@ -518,7 +563,24 @@ export function mountCircuitBreaker(container, options = {}) {
     lowRail: null,
     bannerText: '',
     bannerVisible: false,
+    taskVisible: false,
+    taskCode: '',
+    taskTitle: '',
+    taskStatus: '',
+    taskFrac: -1,
+    taskUrgent: false,
   };
+
+  function syncMapUI() {
+    const mapSpec = MAPS[state.mapId] || MAPS.bay;
+    root.dataset.map = mapSpec.id;
+    mapButtons.forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.map === mapSpec.id));
+    });
+    if (refs.titleDesc) {
+      refs.titleDesc.textContent = mapSpec.description;
+    }
+  }
 
   function syncBeatUI() {
     const track = audio.getBeatTrack();
@@ -571,11 +633,24 @@ export function mountCircuitBreaker(container, options = {}) {
     } else if (uiPhase === 'gameover' && state.endSnapshot) {
       const snap = state.endSnapshot;
       const isWin = snap.outcome === 'victory';
-      refs.endKicker.textContent = isWin ? 'Sector Cleared' : 'Game Over';
+      const isNairobi = snap.mapId === 'nairobi';
+      refs.endKicker.textContent = isWin
+        ? isNairobi
+          ? 'Nairobi Operations Complete'
+          : 'Sector Cleared'
+        : 'Game Over';
       refs.endKicker.className = `cb-modal-kicker ${isWin ? 'is-victory' : 'is-defeat'}`;
-      refs.endTitle.textContent = isWin ? 'Blueprint Secured' : 'Hull Breached';
+      refs.endTitle.textContent = isWin
+        ? isNairobi
+          ? 'Nairobi Liberated'
+          : 'Blueprint Secured'
+        : 'Hull Breached';
       refs.endSub.textContent = isWin
-        ? `Cleared all 5 waves in ${snap.clearTime}s with ${snap.hullRemaining}/${snap.maxHull} hull remaining.`
+        ? isNairobi
+          ? `Completed all ${snap.tasksCompleted || 5} Nairobi City warring tasks in ${snap.clearTime}s with ${snap.hullRemaining}/${snap.maxHull} hull remaining.`
+          : `Cleared all 5 waves in ${snap.clearTime}s with ${snap.hullRemaining}/${snap.maxHull} hull remaining.`
+        : isNairobi
+        ? `Completed ${snap.tasksCompleted || 0} Nairobi operations and eliminated ${snap.kills} hostile units.`
         : `Reached Wave ${snap.wave} and eliminated ${snap.kills} hostile units.`;
 
       if (isWin) {
@@ -590,10 +665,12 @@ export function mountCircuitBreaker(container, options = {}) {
       } else {
         refs.endStat1Label.textContent = 'Score / Best';
         refs.endStat1Val.textContent = `${snap.score} / ${snap.bestScore}`;
-        refs.endStat2Label.textContent = 'Wave Reached';
+        refs.endStat2Label.textContent = isNairobi ? 'Sector' : 'Wave Reached';
         refs.endStat2Val.textContent = String(snap.wave);
-        refs.endStat3Label.textContent = 'Nodes / Kills';
-        refs.endStat3Val.textContent = `${snap.nodesCollected} / ${snap.kills}`;
+        refs.endStat3Label.textContent = isNairobi ? 'Tasks / Kills' : 'Nodes / Kills';
+        refs.endStat3Val.textContent = isNairobi
+          ? `${snap.tasksCompleted || 0} / ${snap.kills}`
+          : `${snap.nodesCollected} / ${snap.kills}`;
         playAgainBtn.textContent = 'Try Again';
         endlessBtn.hidden = true;
       }
@@ -615,6 +692,42 @@ export function mountCircuitBreaker(container, options = {}) {
       wave: state.wave,
       combo: state.combo,
     });
+
+    if (refs.taskBar) {
+      const task = state.phase === 'playing' && state.mapId === 'nairobi' ? state.activeTask : null;
+      const showTask = Boolean(task);
+      if (hudCache.taskVisible !== showTask) {
+        hudCache.taskVisible = showTask;
+        refs.taskBar.hidden = !showTask;
+      }
+      if (task) {
+        const nextCode = `${task.code} · ${task.district}`;
+        const nextTitle = task.title;
+        const nextStatus = formatTaskProgressLabel(task);
+        const nextFrac = Math.round(getTaskFraction(task) * 100);
+        const nextUrgent = Boolean(task.zone?.contested);
+        if (hudCache.taskCode !== nextCode) {
+          hudCache.taskCode = nextCode;
+          refs.taskCode.textContent = nextCode;
+        }
+        if (hudCache.taskTitle !== nextTitle) {
+          hudCache.taskTitle = nextTitle;
+          refs.taskTitle.textContent = nextTitle;
+        }
+        if (hudCache.taskStatus !== nextStatus) {
+          hudCache.taskStatus = nextStatus;
+          refs.taskStatus.textContent = nextStatus;
+        }
+        if (hudCache.taskFrac !== nextFrac) {
+          hudCache.taskFrac = nextFrac;
+          refs.taskFill.style.transform = `scaleX(${Math.max(0.02, nextFrac / 100)})`;
+        }
+        if (hudCache.taskUrgent !== nextUrgent) {
+          hudCache.taskUrgent = nextUrgent;
+          refs.taskBar.classList.toggle('is-contested', nextUrgent);
+        }
+      }
+    }
 
     if (refs.waveBanner) {
       const showBanner = state.phase === 'playing' && state.waveBannerTimer > 0 && Boolean(state.waveBannerText);
@@ -692,9 +805,11 @@ export function mountCircuitBreaker(container, options = {}) {
     if (e?.currentTarget?.blur) e.currentTarget.blur();
     audio.unlock();
     clearInputs();
-    startRun(state, state.difficulty);
+    startRun(state, state.difficulty, state.mapId);
     hudCache.phase = null;
     hudCache.hull = -1;
+    hudCache.taskVisible = false;
+    hudCache.taskFrac = -1;
     syncHud();
     canvas.focus({ preventScroll: true });
   }
@@ -721,6 +836,7 @@ export function mountCircuitBreaker(container, options = {}) {
     clearInputs();
     returnToTitle(state);
     hudCache.phase = null;
+    hudCache.taskVisible = false;
     syncHud();
   }
 
@@ -738,6 +854,22 @@ export function mountCircuitBreaker(container, options = {}) {
   // Wire UI buttons
   root.querySelectorAll('[data-start="true"]').forEach((btn) => {
     btn.addEventListener('click', handleStartGame);
+  });
+
+  mapButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.map;
+      if (!MAPS[next]) return;
+      selectMap(state, next);
+      try {
+        localStorage.setItem(STORAGE_MAP_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      syncMapUI();
+      needsStaticRedraw = true;
+      drawCurrentFrame(null);
+    });
   });
 
   diffButtons.forEach((btn) => {
@@ -1161,6 +1293,7 @@ export function mountCircuitBreaker(container, options = {}) {
     }
   }
 
+  syncMapUI();
   syncMuteUI();
   syncBeatUI();
   syncHud();
@@ -1170,10 +1303,9 @@ export function mountCircuitBreaker(container, options = {}) {
     });
   }
 
-  // Support ?autostart=1 query parameter for instant play & reliable testing
-  const params = new URLSearchParams(window.location.search);
-  if (options.autostart || (mode === 'fullscreen' && params.get('autostart') === '1')) {
-    startRun(state, state.difficulty);
+  // Support ?autostart=1&map=nairobi query parameters for instant play & reliable testing
+  if (options.autostart || (mode === 'fullscreen' && urlParams.get('autostart') === '1')) {
+    startRun(state, state.difficulty, state.mapId);
     hudCache.phase = null;
     syncHud();
   }
@@ -1181,10 +1313,16 @@ export function mountCircuitBreaker(container, options = {}) {
   drawCurrentFrame(null);
   rafId = requestAnimationFrame(frame);
 
-  return {
+  const api = {
     state,
     audio,
     start: handleStartGame,
+    selectMap(nextMap) {
+      selectMap(state, nextMap);
+      syncMapUI();
+      needsStaticRedraw = true;
+      drawCurrentFrame(null);
+    },
     destroy() {
       destroyed = true;
       cancelAnimationFrame(rafId);
@@ -1199,4 +1337,8 @@ export function mountCircuitBreaker(container, options = {}) {
       window.removeEventListener('blur', onBlurOrHidden);
     },
   };
+  if (typeof window !== 'undefined' && mode === 'fullscreen') {
+    window.__cbGame = api;
+  }
+  return api;
 }

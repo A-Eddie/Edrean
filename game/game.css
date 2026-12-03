@@ -237,6 +237,71 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
   max-width: 38ch;
 }
 
+.cb-map-group {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  background: rgba(12, 17, 23, 0.88);
+  border: 1px solid var(--cb-line);
+  border-radius: 9px;
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.cb-map-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--cb-muted);
+  font-family: var(--cb-font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  padding: 0.5rem 0.9rem;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.cb-map-btn:hover {
+  color: var(--cb-ink);
+}
+
+.cb-map-btn[aria-pressed="true"] {
+  background: var(--cb-panel-solid);
+  color: var(--cb-ink);
+  box-shadow: inset 0 0 0 1px var(--cb-line-strong);
+}
+
+.cb-map-btn.is-expansion[aria-pressed="true"] {
+  background: rgba(56, 178, 136, 0.16);
+  color: var(--cb-ink);
+  box-shadow: inset 0 0 0 1px rgba(82, 196, 160, 0.65);
+}
+
+.cb-map-tag {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.12rem 0.36rem;
+  border-radius: 4px;
+  background: rgba(82, 196, 160, 0.18);
+  color: var(--cb-emerald);
+  border: 1px solid rgba(82, 196, 160, 0.38);
+}
+
+.cb-map-btn:focus-visible {
+  outline: 2px solid var(--cb-emerald);
+  outline-offset: 2px;
+}
+
 .cb-diff-group {
   pointer-events: auto;
   display: inline-flex;
@@ -586,12 +651,100 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
   outline-offset: 2px;
 }
 
+/* Compact Nairobi Warring Task Progress Strip (Top-Center Perimeter, zero center occlusion) */
+.cb-task-strip {
+  position: absolute;
+  top: clamp(4.35rem, 8.2vh, 5.15rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(500px, calc(100% - 1.5rem));
+  padding: 0.42rem 0.78rem 0.48rem;
+  border-radius: 9px;
+  background: rgba(14, 20, 29, 0.9);
+  border: 1px solid rgba(82, 196, 160, 0.44);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  pointer-events: none;
+}
+
+.cb-task-strip[hidden] {
+  display: none !important;
+}
+
+.cb-task-strip.is-contested {
+  border-color: rgba(223, 79, 79, 0.72);
+}
+
+.cb-task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  font-family: var(--cb-font-mono);
+  font-size: 0.68rem;
+  line-height: 1.15;
+}
+
+.cb-task-code {
+  color: var(--cb-emerald);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cb-task-title {
+  color: var(--cb-ink);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cb-task-status {
+  color: var(--cb-amber);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.cb-task-strip.is-contested .cb-task-status {
+  color: var(--cb-crimson);
+}
+
+.cb-task-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(244, 239, 233, 0.14);
+  overflow: hidden;
+}
+
+.cb-task-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--cb-emerald) 0%, var(--cb-amber) 100%);
+  transform-origin: left center;
+  transform: scaleX(0.02);
+  transition: transform 95ms linear;
+}
+
+.cb-task-strip.is-contested .cb-task-fill {
+  background: var(--cb-crimson);
+}
+
 /* Crisp Wave Banner Overlay (non-blocking, top-center below HUD) */
 .cb-wave-banner {
   position: absolute;
   top: clamp(4.6rem, 9vh, 5.8rem);
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100% - 1.5rem);
   padding: 0.38rem 0.95rem;
   border-radius: 8px;
   background: rgba(12, 17, 23, 0.88);
@@ -602,9 +755,14 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+  text-align: center;
   white-space: nowrap;
   pointer-events: none;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.cb-root[data-map="nairobi"] .cb-wave-banner {
+  top: clamp(7.4rem, 14vh, 8.6rem);
 }
 
 .cb-wave-banner[hidden] {
@@ -1109,7 +1267,12 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
   }
   .cb-wave-banner {
     top: 6.1rem;
-    font-size: 0.68rem;
+    max-width: calc(100% - 1.1rem);
+    padding: 0.3rem 0.65rem;
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+    line-height: 1.25;
+    white-space: normal;
   }
   .cb-hull-row {
     gap: 0.2rem;
@@ -1189,6 +1352,30 @@ html[data-theme="dark"] .cb-root.cb-mode-embedded {
   }
   .cb-root[data-phase="title"] .cb-offline-banner {
     top: 4.5rem;
+  }
+  .cb-task-strip {
+    top: 5.95rem;
+    width: calc(100% - 1.1rem);
+    padding: 0.34rem 0.56rem 0.4rem;
+  }
+  .cb-task-row {
+    font-size: 0.58rem;
+    gap: 0.35rem;
+  }
+  .cb-task-code {
+    display: none;
+  }
+  .cb-root[data-map="nairobi"] .cb-wave-banner {
+    top: 8.6rem;
+  }
+  .cb-map-group {
+    width: 100%;
+  }
+  .cb-map-btn {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 0.46rem 0.5rem;
+    font-size: 0.7rem;
   }
   .cb-title-desc {
     font-size: 0.88rem;

@@ -642,12 +642,35 @@ export function createGameAudio() {
         break;
 
       case 'pickup':
-        if (ev.kind === 'repair') {
+        if (ev.kind === 'warhead') {
+          tone({ type: 'triangle', startFreq: 520, endFreq: 780, duration: 0.11, gain: 0.085 });
+          tone({ type: 'sine', startFreq: 780, endFreq: 1170, duration: 0.15, gain: 0.075, delay: 0.065 });
+        } else if (ev.kind === 'repair') {
           tone({ type: 'sine', startFreq: 440, endFreq: 660, duration: 0.11, gain: 0.075 });
           tone({ type: 'sine', startFreq: 660, endFreq: 880, duration: 0.14, gain: 0.065, delay: 0.07 });
         } else {
           tone({ type: 'triangle', startFreq: jitter(620), endFreq: 930, duration: 0.1, gain: 0.07 });
         }
+        break;
+
+      case 'task_target_hit':
+        tone({ type: 'sawtooth', startFreq: jitter(310), endFreq: 145, duration: 0.07, gain: 0.06 });
+        tone({ type: 'triangle', startFreq: jitter(840), endFreq: 520, duration: 0.05, gain: 0.04 });
+        break;
+
+      case 'task_target_destroyed':
+        duckMusicBriefly(0.24);
+        tone({ type: 'sawtooth', startFreq: 210, endFreq: 54, duration: 0.24, gain: 0.12 });
+        tone({ type: 'square', startFreq: 420, endFreq: 110, duration: 0.18, gain: 0.07, delay: 0.025 });
+        tone({ type: 'triangle', startFreq: 640, endFreq: 960, duration: 0.12, gain: 0.06, delay: 0.07 });
+        break;
+
+      case 'task_complete':
+        duckMusicBriefly(0.38);
+        tone({ type: 'triangle', startFreq: 440, endFreq: 440, duration: 0.11, gain: 0.085 });
+        tone({ type: 'triangle', startFreq: 554.37, endFreq: 554.37, duration: 0.11, gain: 0.085, delay: 0.08 });
+        tone({ type: 'triangle', startFreq: 659.25, endFreq: 659.25, duration: 0.12, gain: 0.09, delay: 0.16 });
+        tone({ type: 'sine', startFreq: 880, endFreq: 880, duration: 0.22, gain: 0.095, delay: 0.24 });
         break;
 
       case 'player_hurt':

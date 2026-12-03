@@ -2,7 +2,7 @@
 // Registers /sw.js, tracks offline cache readiness and network status,
 // and coordinates cross-browser (beforeinstallprompt) + iOS Safari install flows.
 
-export const OFFLINE_CACHE_NAME = 'cb-offline-v9';
+export const OFFLINE_CACHE_NAME = 'cb-offline-v10';
 
 let sharedSwPromise = null;
 
