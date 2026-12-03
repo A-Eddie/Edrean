@@ -4,20 +4,20 @@ import {
   ValidationError,
   checkRateLimit,
   createStkPush,
-  resolveAllowedOrigins,
+  isAllowedRequestOrigin,
+  mapDarajaUserMessage,
+  resolveRequestOrigin,
   validateDonationInput,
 } from '../../utils/mpesaService.js';
 
 function corsHeadersFor(request) {
   const origin = request.headers.get('origin');
-  const requestOrigin = new URL(request.url).origin;
-  const allowed = resolveAllowedOrigins();
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     Vary: 'Origin',
   };
-  if (origin && (origin === requestOrigin || allowed.includes(origin))) {
+  if (origin && isAllowedRequestOrigin(origin, request.headers, request.url)) {
     headers['Access-Control-Allow-Origin'] = origin;
     headers['Access-Control-Allow-Methods'] = 'POST, OPTIONS';
     headers['Access-Control-Allow-Headers'] = 'Content-Type';
@@ -82,7 +82,10 @@ export default async function handler(request, context) {
 
   try {
     const validated = validateDonationInput(body);
-    const { checkoutRequestId } = await createStkPush(validated);
+    const requestOrigin = resolveRequestOrigin(request.headers, request.url);
+    const { checkoutRequestId } = await createStkPush(validated, fetch, process.env, {
+      requestOrigin,
+    });
 
     return new Response(
       JSON.stringify({
@@ -103,7 +106,8 @@ export default async function handler(request, context) {
       console.error('[M-Pesa Config]', error.message);
       return new Response(
         JSON.stringify({
-          message: 'M-Pesa donations are not configured yet. Please try again later.',
+          message:
+            'M-Pesa Express is not configured on this deployment yet. Please try again later.',
         }),
         { status: 503, headers }
       );
@@ -112,7 +116,7 @@ export default async function handler(request, context) {
       console.error('[M-Pesa Daraja]', error.code || error.status || 'rejected', error.message);
       return new Response(
         JSON.stringify({
-          message: 'Safaricom could not start the payment. Please try again later.',
+          message: mapDarajaUserMessage(error),
         }),
         { status: 502, headers }
       );

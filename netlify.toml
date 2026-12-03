@@ -19,6 +19,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/donations/config"
+  to = "/.netlify/functions/mpesa-config"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/donations/status/*"
   to = "/.netlify/functions/mpesa-status/:splat"
   status = 200
@@ -48,9 +54,30 @@
   status = 200
 
 [[redirects]]
+  from = "/assets/aistudio/Situationship_research_paper_e6cc493c.pdf"
+  to = "/papers/situationship-research-paper.pdf"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/assets/aistudio/*"
   to = "/public/assets/aistudio/:splat"
   status = 200
+
+# PDF & papers index headers
+[[headers]]
+  for = "/papers/*.pdf"
+  [headers.values]
+    Content-Type = "application/pdf"
+    Content-Disposition = "inline"
+    Accept-Ranges = "bytes"
+    Cache-Control = "public, max-age=3600"
+
+[[headers]]
+  for = "/papers.json"
+  [headers.values]
+    Content-Type = "application/json; charset=utf-8"
+    Cache-Control = "no-cache, must-revalidate"
 
 # Offline PWA headers
 [[headers]]

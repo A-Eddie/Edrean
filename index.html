@@ -416,19 +416,109 @@
     .paper-pdf-viewer {
       margin-top: 1.25rem;
       border: 1px solid var(--line);
-      border-radius: 10px;
+      border-radius: 12px;
       overflow: hidden;
-      background: var(--surface);
+      background: var(--card-bg);
+      box-shadow: var(--shadow-sm);
     }
     .paper-pdf-viewer[hidden] {
       display: none;
     }
-    .paper-pdf-frame {
+    .paper-pdf-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 0.75rem;
+      padding: 0.65rem 0.9rem;
+      border-bottom: 1px solid var(--line);
+      background: rgba(18, 18, 18, 0.03);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+    }
+    html[data-theme="dark"] .paper-pdf-toolbar {
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .paper-pdf-controls {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .paper-pdf-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 32px;
+      padding: 0.3rem 0.65rem;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--card-bg);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+    }
+    .paper-pdf-btn:hover:not(:disabled),
+    .paper-pdf-btn:focus-visible {
+      border-color: var(--accent-strong);
+      color: var(--accent-strong);
+      outline: none;
+    }
+    .paper-pdf-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .paper-pdf-indicator {
+      color: var(--muted);
+      padding: 0 0.25rem;
+      white-space: nowrap;
+    }
+    .paper-pdf-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1rem;
+      max-height: min(78vh, 840px);
+      overflow: auto;
+      background: rgba(18, 18, 18, 0.05);
+      -webkit-overflow-scrolling: touch;
+    }
+    html[data-theme="dark"] .paper-pdf-stage {
+      background: #0d0f11;
+    }
+    .paper-pdf-canvas {
       display: block;
-      width: 100%;
-      height: min(76vh, 720px);
-      border: 0;
+      max-width: 100%;
+      height: auto;
       background: #ffffff;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.16);
+      border-radius: 3px;
+    }
+    .paper-pdf-status {
+      padding: 2rem 1rem;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .paper-pdf-status a {
+      color: var(--accent-strong);
+      font-weight: 600;
+    }
+    @media (max-width: 560px) {
+      .paper-pdf-toolbar {
+        padding: 0.55rem 0.65rem;
+      }
+      .paper-pdf-stage {
+        padding: 0.5rem;
+        max-height: 70vh;
+      }
     }
 
     /* ── HERO ── */
@@ -1120,10 +1210,12 @@
     }
     .nav-links a::after { display: none; }
     .nav-links a:hover { color: var(--ink); background: rgba(18,18,18,.06); }
+    .nav-links a[href="/donate"],
     .nav-links a[href="donate.html"] {
       border: 1px solid var(--accent);
       color: var(--accent-strong);
     }
+    .nav-links a[href="/donate"]:hover,
     .nav-links a[href="donate.html"]:hover {
       background: rgba(183, 93, 59, .08);
     }
@@ -1333,13 +1425,13 @@
 
 <!-- NAV -->
 <nav role="navigation" aria-label="Main">
-  <a href="#home" class="nav-logo" aria-label="Edrean Ochieng - Home"><img src="images/Edrean.o logo.png" alt="Edrean Ochieng Logo" /></a>
+  <a href="#home" class="nav-logo" aria-label="Edrean Ochieng - Home"><img src="/images/Edrean.o%20logo.png" alt="Edrean Ochieng Logo" /></a>
   <ul class="nav-links">
     <li><a href="#about">About</a></li>
     <li><a href="#skills">Skills</a></li>
     <li><a href="#play">Play</a></li>
     <li><a href="#papers">Papers</a></li>
-    <li><a href="donate.html">Donate</a></li>
+    <li><a href="/donate">Donate</a></li>
     <li><a href="#contact">Contact</a></li>
   </ul>
   <div class="nav-actions">
@@ -1360,7 +1452,7 @@
   <a href="#skills" class="mm-link">Skills</a>
   <a href="#play" class="mm-link">Play</a>
   <a href="#papers" class="mm-link">Papers</a>
-  <a href="donate.html" class="mm-link">Donate</a>
+  <a href="/donate" class="mm-link">Donate</a>
   <a href="#contact" class="mm-link">Contact</a>
 </div>
 
@@ -1382,7 +1474,7 @@
     </div>
   </div>
   <div class="hero-image">
-    <img src="images/Edrean image.png" alt="Edrean Ochieng wearing a black suit" loading="lazy" decoding="async" width="1024" height="1536" />
+    <img src="/images/Edrean%20image.png" alt="Edrean Ochieng wearing a black suit" loading="lazy" decoding="async" width="1024" height="1536" />
   </div>
 </section>
 
@@ -1725,7 +1817,7 @@
   <p>&copy; 2026 All rights reserved. Edrean Ochieng</p>
 </footer>
 
-<script src="index.js" defer></script>
+<script src="/index.js" defer></script>
 <script type="module" src="/festive.js"></script>
 <script type="module" src="/game/embed.js"></script>
 </body>

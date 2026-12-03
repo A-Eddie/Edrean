@@ -38,10 +38,64 @@ if (donationForm) {
   const submitButton = document.getElementById('submitDonation');
   const submitLabel = document.getElementById('submitLabel');
   const status = document.getElementById('donationStatus');
+  const paymentBanner = document.getElementById('paymentBanner');
+  const manualPayBox = document.getElementById('manualPayBox');
+  const manualPayList = document.getElementById('manualPayList');
   const presetButtons = Array.from(document.querySelectorAll('[data-preset-amount]'));
 
   let activePollTimer = 0;
   let activePollRun = 0;
+
+  function renderManualPay(manualPay) {
+    if (!manualPay || !manualPayBox || !manualPayList) return;
+    const rows = [];
+    if (manualPay.till) rows.push(['Buy Goods Till', manualPay.till]);
+    if (manualPay.paybill) rows.push(['PayBill Business No.', manualPay.paybill]);
+    if (manualPay.account) rows.push(['Account', manualPay.account]);
+    if (manualPay.phone) rows.push(['Send Money', manualPay.phone]);
+    if (!rows.length) return;
+
+    manualPayList.replaceChildren(
+      ...rows.map(([label, value]) => {
+        const li = document.createElement('li');
+        li.append(document.createTextNode(`${label}: `));
+        const strong = document.createElement('strong');
+        strong.textContent = value;
+        li.append(strong);
+        return li;
+      })
+    );
+    manualPayBox.hidden = false;
+  }
+
+  async function loadDonationConfig() {
+    const apiBase = resolveApiBase();
+    try {
+      const res = await fetch(`${apiBase}/api/donations/config`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const cfg = await readJsonSafe(res);
+      if (!cfg) return;
+
+      if (cfg.manualPay) {
+        renderManualPay(cfg.manualPay);
+      }
+
+      if (cfg.stkReady === false && paymentBanner) {
+        paymentBanner.textContent = cfg.manualPay
+          ? 'Automatic M-Pesa Express prompts are temporarily offline on this host. You can use the direct M-Pesa details below instead.'
+          : 'M-Pesa Express is awaiting Safaricom Daraja credentials on this deployment. Once configured in the server environment, payment prompts will send immediately.';
+        paymentBanner.hidden = false;
+      }
+    } catch {
+      // ignore non-critical config probe failure
+    }
+  }
+
+  loadDonationConfig();
 
   function stopPolling() {
     activePollRun += 1;

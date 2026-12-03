@@ -12,9 +12,12 @@ const DARAJA_BASE_URLS = Object.freeze({
 const TRANSACTION_STORE_MAX = 500;
 const TRANSACTION_TTL_MS = 30 * 60 * 1000;
 const RATE_LIMIT_MAX_BUCKETS = 1000;
+const TOKEN_REFRESH_MARGIN_MS = 60 * 1000;
+const DEFAULT_TOKEN_TTL_SEC = 3500;
 
 const transactionStore = new Map();
 const rateLimitStore = new Map();
+const tokenCache = new Map();
 
 export class ConfigurationError extends Error {
   constructor(message) {
@@ -38,6 +41,55 @@ export class ValidationError extends Error {
     this.name = 'ValidationError';
     this.errors = errors;
   }
+}
+
+export function cleanEnvValue(value) {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+export function normalizeMpesaEnv(rawValue, shortCode = '') {
+  const cleaned = cleanEnvValue(rawValue).toLowerCase();
+  if (!cleaned) {
+    return shortCode && shortCode !== '174379' ? 'production' : 'sandbox';
+  }
+  if (cleaned === 'sandbox' || cleaned === 'test' || cleaned === 'dev') {
+    return 'sandbox';
+  }
+  if (cleaned === 'production' || cleaned === 'prod' || cleaned === 'live') {
+    return 'production';
+  }
+  throw new ConfigurationError('MPESA_ENV must be sandbox or production.');
+}
+
+export function normalizeTransactionType(rawValue, { shortCode = '', partyB = '' } = {}) {
+  const cleaned = cleanEnvValue(rawValue);
+  if (!cleaned) {
+    return partyB && shortCode && partyB !== shortCode
+      ? 'CustomerBuyGoodsOnline'
+      : 'CustomerPayBillOnline';
+  }
+  const lowered = cleaned.toLowerCase().replace(/[\s_-]/g, '');
+  if (lowered === 'customerpaybillonline' || lowered === 'paybill') {
+    return 'CustomerPayBillOnline';
+  }
+  if (
+    lowered === 'customerbuygoodsonline' ||
+    lowered === 'buygoods' ||
+    lowered === 'till' ||
+    lowered === 'tillnumber'
+  ) {
+    return 'CustomerBuyGoodsOnline';
+  }
+  throw new ConfigurationError('MPESA_TRANSACTION_TYPE is not supported.');
 }
 
 export function normalizeKenyanPhone(value) {
@@ -97,14 +149,57 @@ export function validateDonationInput(rawBody = {}) {
 }
 
 function normalizeOrigin(raw) {
-  if (typeof raw !== 'string' || !raw.trim()) return null;
+  const cleaned = cleanEnvValue(raw);
+  if (!cleaned) return null;
   try {
-    const parsed = new URL(raw.trim());
+    const parsed = new URL(cleaned);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
     return parsed.origin;
   } catch {
     return null;
   }
+}
+
+function readHeader(headers, name) {
+  if (!headers) return '';
+  if (typeof headers.get === 'function') {
+    return String(headers.get(name) || '').trim();
+  }
+  const target = name.toLowerCase();
+  for (const [key, val] of Object.entries(headers)) {
+    if (key.toLowerCase() === target) {
+      return Array.isArray(val) ? String(val[0] || '').trim() : String(val || '').trim();
+    }
+  }
+  return '';
+}
+
+export function resolveRequestOrigin(headers, rawUrl = '') {
+  const forwardedHost = readHeader(headers, 'x-forwarded-host').split(',')[0]?.trim();
+  const host = forwardedHost || readHeader(headers, 'host').split(',')[0]?.trim();
+  const forwardedProto = readHeader(headers, 'x-forwarded-proto').split(',')[0]?.trim().toLowerCase();
+
+  if (host) {
+    let proto = forwardedProto;
+    if (!proto && rawUrl) {
+      try {
+        proto = new URL(rawUrl).protocol.replace(/:$/, '').toLowerCase();
+      } catch {
+        proto = '';
+      }
+    }
+    if (proto !== 'http' && proto !== 'https') {
+      proto = /^localhost(?::|$)|^127\.0\.0\.1(?::|$)/i.test(host) ? 'http' : 'https';
+    }
+    const candidate = normalizeOrigin(`${proto}://${host}`);
+    if (candidate) return candidate;
+  }
+
+  if (rawUrl) {
+    return normalizeOrigin(rawUrl);
+  }
+
+  return null;
 }
 
 export function resolveAllowedOrigins(env = process.env) {
@@ -129,6 +224,37 @@ export function resolveAllowedOrigins(env = process.env) {
   return Array.from(origins);
 }
 
+export function isAllowedRequestOrigin(origin, headers, rawUrl = '', env = process.env) {
+  if (!origin) return true;
+
+  let originUrl;
+  try {
+    originUrl = new URL(origin);
+    if (originUrl.protocol !== 'https:' && originUrl.protocol !== 'http:') return false;
+  } catch {
+    return false;
+  }
+
+  const allowed = resolveAllowedOrigins(env);
+  if (allowed.includes(originUrl.origin)) return true;
+
+  const originHost = originUrl.host.toLowerCase();
+  const candidateHosts = [
+    readHeader(headers, 'x-forwarded-host').split(',')[0]?.trim().toLowerCase(),
+    readHeader(headers, 'host').split(',')[0]?.trim().toLowerCase(),
+  ].filter(Boolean);
+
+  if (rawUrl) {
+    try {
+      candidateHosts.push(new URL(rawUrl).host.toLowerCase());
+    } catch {
+      // ignore unparseable rawUrl
+    }
+  }
+
+  return candidateHosts.includes(originHost);
+}
+
 function isDisallowedCallbackHost(hostname) {
   const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
   if (!host) return true;
@@ -144,12 +270,28 @@ function isDisallowedCallbackHost(hostname) {
   return false;
 }
 
-export function resolveCallbackUrl(env = process.env) {
-  let rawCallback = env.MPESA_CALLBACK_URL?.trim();
+function isUsablePublicHttpsOrigin(candidate) {
+  const normalized = normalizeOrigin(candidate);
+  if (!normalized) return null;
+  try {
+    const parsed = new URL(normalized);
+    if (parsed.protocol !== 'https:') return null;
+    if (isDisallowedCallbackHost(parsed.hostname)) return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveCallbackUrl(env = process.env, requestOrigin = null) {
+  let rawCallback = cleanEnvValue(env.MPESA_CALLBACK_URL);
 
   if (!rawCallback) {
-    const siteCandidate = env.PUBLIC_APP_URL?.trim() || env.URL?.trim() || DEFAULT_HOSTED_ORIGIN;
-    const origin = normalizeOrigin(siteCandidate) || DEFAULT_HOSTED_ORIGIN;
+    const envSite = cleanEnvValue(env.PUBLIC_APP_URL) || cleanEnvValue(env.URL);
+    const origin =
+      normalizeOrigin(envSite) ||
+      isUsablePublicHttpsOrigin(requestOrigin) ||
+      DEFAULT_HOSTED_ORIGIN;
     rawCallback = `${origin}${DEFAULT_CALLBACK_PATH}`;
   }
 
@@ -170,7 +312,7 @@ export function resolveCallbackUrl(env = process.env) {
     );
   }
 
-  const secret = env.MPESA_CALLBACK_SECRET?.trim();
+  const secret = cleanEnvValue(env.MPESA_CALLBACK_SECRET);
   if (secret && !parsed.searchParams.has('token')) {
     parsed.searchParams.set('token', secret);
   }
@@ -178,51 +320,99 @@ export function resolveCallbackUrl(env = process.env) {
   return parsed.toString();
 }
 
-export function getDarajaConfig(env = process.env) {
+export function getDarajaConfig(env = process.env, { requestOrigin = null } = {}) {
   const required = [
     'MPESA_CONSUMER_KEY',
     'MPESA_CONSUMER_SECRET',
     'MPESA_SHORTCODE',
     'MPESA_PASSKEY',
   ];
-  const missing = required.filter((name) => !env[name]?.trim());
+  const missing = required.filter((name) => !cleanEnvValue(env[name]));
   if (missing.length) {
     throw new ConfigurationError(`Missing Daraja configuration: ${missing.join(', ')}`);
   }
 
-  const environment = (env.MPESA_ENV || 'sandbox').trim().toLowerCase();
-  if (!Object.prototype.hasOwnProperty.call(DARAJA_BASE_URLS, environment)) {
-    throw new ConfigurationError('MPESA_ENV must be sandbox or production.');
-  }
-
-  const shortCode = env.MPESA_SHORTCODE.trim();
+  const shortCode = cleanEnvValue(env.MPESA_SHORTCODE);
   if (!/^\d{5,7}$/.test(shortCode)) {
     throw new ConfigurationError('MPESA_SHORTCODE must contain 5 to 7 digits.');
   }
 
-  const partyB = env.MPESA_PARTY_B?.trim() || shortCode;
+  const partyB = cleanEnvValue(env.MPESA_PARTY_B) || shortCode;
   if (!/^\d{5,7}$/.test(partyB)) {
     throw new ConfigurationError('MPESA_PARTY_B must contain 5 to 7 digits.');
   }
 
-  const transactionType = (env.MPESA_TRANSACTION_TYPE || 'CustomerPayBillOnline').trim();
-  if (!['CustomerPayBillOnline', 'CustomerBuyGoodsOnline'].includes(transactionType)) {
-    throw new ConfigurationError('MPESA_TRANSACTION_TYPE is not supported.');
-  }
-
-  const callbackUrl = resolveCallbackUrl(env);
+  const environment = normalizeMpesaEnv(env.MPESA_ENV, shortCode);
+  const transactionType = normalizeTransactionType(env.MPESA_TRANSACTION_TYPE, {
+    shortCode,
+    partyB,
+  });
+  const callbackUrl = resolveCallbackUrl(env, requestOrigin);
 
   return {
     environment,
-    consumerKey: env.MPESA_CONSUMER_KEY.trim(),
-    consumerSecret: env.MPESA_CONSUMER_SECRET.trim(),
+    consumerKey: cleanEnvValue(env.MPESA_CONSUMER_KEY),
+    consumerSecret: cleanEnvValue(env.MPESA_CONSUMER_SECRET),
     shortCode,
     partyB,
-    passkey: env.MPESA_PASSKEY.trim(),
+    passkey: cleanEnvValue(env.MPESA_PASSKEY),
     callbackUrl,
     transactionType,
     apiBaseUrl: DARAJA_BASE_URLS[environment],
   };
+}
+
+export function getPublicDonationConfig(env = process.env) {
+  let stkReady = false;
+  let environment = null;
+  try {
+    const config = getDarajaConfig(env);
+    stkReady = true;
+    environment = config.environment;
+  } catch {
+    stkReady = false;
+  }
+
+  const till = cleanEnvValue(env.MPESA_PUBLIC_TILL);
+  const paybill = cleanEnvValue(env.MPESA_PUBLIC_PAYBILL);
+  const account = cleanEnvValue(env.MPESA_PUBLIC_ACCOUNT);
+  const phone = cleanEnvValue(env.MPESA_PUBLIC_PHONE);
+
+  const manualPay =
+    till || paybill || phone
+      ? {
+          till: till || null,
+          paybill: paybill || null,
+          account: account || null,
+          phone: phone || null,
+        }
+      : null;
+
+  return {
+    stkReady,
+    environment,
+    manualPay,
+  };
+}
+
+export function mapDarajaUserMessage(error) {
+  const code = String(error?.code || '');
+  const status = Number(error?.status || 0);
+  const msg = String(error?.message || '').toLowerCase();
+
+  if (status === 401 || code === '404.001.03' || msg.includes('invalid access token')) {
+    return 'Safaricom could not authenticate this payment configuration right now. Please try again later.';
+  }
+  if (code === '400.002.02' || msg.includes('invalid phonenumber') || msg.includes('bad request')) {
+    return 'Safaricom rejected the payment details. Double-check your M-Pesa phone number and try again.';
+  }
+  if (status === 429 || msg.includes('spike arrest') || msg.includes('too many')) {
+    return 'M-Pesa is receiving too many requests right now. Wait a few seconds and try again.';
+  }
+  if (status === 503 || status === 504 || msg.includes('could not be reached')) {
+    return 'Safaricom M-Pesa is temporarily unreachable. Please try again in a moment.';
+  }
+  return 'Safaricom could not start the payment right now. Please try again shortly.';
 }
 
 export function getKenyaTimestamp(date = new Date()) {
@@ -254,6 +444,11 @@ async function requestDarajaJson(url, options, fetchImpl, { allowErrorPayload = 
   try {
     response = await fetchImpl(url, {
       ...options,
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'EdreanPortfolio-MPesa/1.0',
+        ...(options?.headers || {}),
+      },
       signal: AbortSignal.timeout(15000),
     });
   } catch {
@@ -281,7 +476,29 @@ async function requestDarajaJson(url, options, fetchImpl, { allowErrorPayload = 
   return payload;
 }
 
-async function fetchDarajaAccessToken(config, fetchImpl) {
+function getTokenCacheKey(config) {
+  const digest = crypto
+    .createHash('sha256')
+    .update(`${config.consumerKey}:${config.consumerSecret}`)
+    .digest('hex')
+    .slice(0, 16);
+  return `${config.environment}:${digest}`;
+}
+
+export function clearTokenCache() {
+  tokenCache.clear();
+}
+
+async function fetchDarajaAccessToken(config, fetchImpl, { forceRefresh = false } = {}) {
+  const cacheKey = getTokenCacheKey(config);
+  const now = Date.now();
+  if (!forceRefresh) {
+    const cached = tokenCache.get(cacheKey);
+    if (cached && cached.expiresAt > now + TOKEN_REFRESH_MARGIN_MS) {
+      return cached.accessToken;
+    }
+  }
+
   const authorization = Buffer.from(
     `${config.consumerKey}:${config.consumerSecret}`
   ).toString('base64');
@@ -296,7 +513,23 @@ async function fetchDarajaAccessToken(config, fetchImpl) {
     throw new DarajaError('Daraja did not return an access token.');
   }
 
+  const ttlSec = Number(tokenResult.expires_in);
+  const validTtlSec = Number.isFinite(ttlSec) && ttlSec > 120 ? ttlSec : DEFAULT_TOKEN_TTL_SEC;
+  tokenCache.set(cacheKey, {
+    accessToken: tokenResult.access_token,
+    expiresAt: now + validTtlSec * 1000,
+  });
+
   return tokenResult.access_token;
+}
+
+function isInvalidTokenError(error) {
+  return (
+    error instanceof DarajaError &&
+    (error.status === 401 ||
+      error.code === '404.001.03' ||
+      String(error.message || '').toLowerCase().includes('invalid access token'))
+  );
 }
 
 function pruneTransactionStore(now = Date.now()) {
@@ -378,37 +611,56 @@ export function mapDarajaResultCode(resultCode) {
   };
 }
 
-export async function createStkPush({ amount, phoneNumber }, fetchImpl = fetch, env = process.env) {
-  const config = getDarajaConfig(env);
-  const accessToken = await fetchDarajaAccessToken(config, fetchImpl);
+export async function createStkPush(
+  { amount, phoneNumber },
+  fetchImpl = fetch,
+  env = process.env,
+  options = {}
+) {
+  const config = getDarajaConfig(env, { requestOrigin: options?.requestOrigin || null });
 
-  const timestamp = getKenyaTimestamp();
-  const password = buildStkPassword(config.shortCode, config.passkey, timestamp);
+  const executeStkRequest = async (forceRefresh) => {
+    const accessToken = await fetchDarajaAccessToken(config, fetchImpl, { forceRefresh });
+    const timestamp = getKenyaTimestamp();
+    const password = buildStkPassword(config.shortCode, config.passkey, timestamp);
 
-  const result = await requestDarajaJson(
-    `${config.apiBaseUrl}/mpesa/stkpush/v1/processrequest`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
+    return requestDarajaJson(
+      `${config.apiBaseUrl}/mpesa/stkpush/v1/processrequest`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          BusinessShortCode: config.shortCode,
+          Password: password,
+          Timestamp: timestamp,
+          TransactionType: config.transactionType,
+          Amount: amount,
+          PartyA: phoneNumber,
+          PartyB: config.partyB,
+          PhoneNumber: phoneNumber,
+          CallBackURL: config.callbackUrl,
+          AccountReference: 'EdreanWork',
+          TransactionDesc: 'Support Work',
+        }),
       },
-      body: JSON.stringify({
-        BusinessShortCode: config.shortCode,
-        Password: password,
-        Timestamp: timestamp,
-        TransactionType: config.transactionType,
-        Amount: amount,
-        PartyA: phoneNumber,
-        PartyB: config.partyB,
-        PhoneNumber: phoneNumber,
-        CallBackURL: config.callbackUrl,
-        AccountReference: 'EdreanWork',
-        TransactionDesc: 'Support Work',
-      }),
-    },
-    fetchImpl
-  );
+      fetchImpl
+    );
+  };
+
+  let result;
+  try {
+    result = await executeStkRequest(false);
+  } catch (error) {
+    if (isInvalidTokenError(error)) {
+      tokenCache.delete(getTokenCacheKey(config));
+      result = await executeStkRequest(true);
+    } else {
+      throw error;
+    }
+  }
 
   if (String(result.ResponseCode) !== '0' || !isValidCheckoutRequestId(result.CheckoutRequestID)) {
     throw new DarajaError('Daraja did not accept the STK Push request.');
@@ -430,7 +682,7 @@ export async function createStkPush({ amount, phoneNumber }, fetchImpl = fetch, 
 }
 
 export function verifyCallbackToken(providedToken, env = process.env) {
-  const expected = env.MPESA_CALLBACK_SECRET?.trim();
+  const expected = cleanEnvValue(env.MPESA_CALLBACK_SECRET);
   if (!expected) return true;
   if (typeof providedToken !== 'string' || !providedToken) return false;
 
@@ -495,28 +747,42 @@ export async function queryStkPushStatus(checkoutRequestId, fetchImpl = fetch, e
   }
 
   const config = getDarajaConfig(env);
-  const accessToken = await fetchDarajaAccessToken(config, fetchImpl);
-  const timestamp = getKenyaTimestamp();
-  const password = buildStkPassword(config.shortCode, config.passkey, timestamp);
 
-  const { ok, status, payload } = await requestDarajaJson(
-    `${config.apiBaseUrl}/mpesa/stkpushquery/v1/query`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
+  const executeStatusQuery = async (forceRefresh) => {
+    const accessToken = await fetchDarajaAccessToken(config, fetchImpl, { forceRefresh });
+    const timestamp = getKenyaTimestamp();
+    const password = buildStkPassword(config.shortCode, config.passkey, timestamp);
+
+    return requestDarajaJson(
+      `${config.apiBaseUrl}/mpesa/stkpushquery/v1/query`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          BusinessShortCode: config.shortCode,
+          Password: password,
+          Timestamp: timestamp,
+          CheckoutRequestID: id,
+        }),
       },
-      body: JSON.stringify({
-        BusinessShortCode: config.shortCode,
-        Password: password,
-        Timestamp: timestamp,
-        CheckoutRequestID: id,
-      }),
-    },
-    fetchImpl,
-    { allowErrorPayload: true }
-  );
+      fetchImpl,
+      { allowErrorPayload: true }
+    );
+  };
+
+  let { ok, status, payload } = await executeStatusQuery(false);
+
+  if (
+    status === 401 ||
+    payload?.errorCode === '404.001.03' ||
+    String(payload?.errorMessage || '').toLowerCase().includes('invalid access token')
+  ) {
+    tokenCache.delete(getTokenCacheKey(config));
+    ({ ok, status, payload } = await executeStatusQuery(true));
+  }
 
   // Safaricom returns 500.001.1001 ("The transaction is being processed") while the user has not yet entered their PIN.
   const errorMsg = String(payload?.errorMessage || '').toLowerCase();

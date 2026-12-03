@@ -3,7 +3,7 @@ import {
   sendConfirmationEmail,
   sendContactEmail,
 } from '../../utils/emailService.js';
-import { checkRateLimit, resolveAllowedOrigins } from '../../utils/mpesaService.js';
+import { checkRateLimit, isAllowedRequestOrigin } from '../../utils/mpesaService.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -47,14 +47,12 @@ export function validateContactPayload(body) {
 
 function corsHeadersFor(request) {
   const origin = request.headers.get('origin');
-  const requestOrigin = new URL(request.url).origin;
-  const allowed = resolveAllowedOrigins();
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     Vary: 'Origin',
   };
-  if (origin && (origin === requestOrigin || allowed.includes(origin))) {
+  if (origin && isAllowedRequestOrigin(origin, request.headers, request.url)) {
     headers['Access-Control-Allow-Origin'] = origin;
     headers['Access-Control-Allow-Methods'] = 'POST, OPTIONS';
     headers['Access-Control-Allow-Headers'] = 'Content-Type';

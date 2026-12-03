@@ -619,6 +619,15 @@ html[data-festive="on"] .landing-button:hover {
   }
 }
 
+/* Keep festive music dock out of the way of touch game controls while actively playing on phones & tablets */
+@media (max-width: 1024px), (pointer: coarse) {
+  body[data-state="playing"] .festive-music-dock {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: translateY(14px) !important;
+  }
+}
+
 /* ── SANTA SLEIGH 60-SECOND SKY FLYBY (Glides Right-to-Left matching reindeer heading) ── */
 .festive-santa-flyby {
   position: fixed;

@@ -4,7 +4,8 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
-import { dirname } from 'path';
+import path, { dirname } from 'path';
+import fs from 'node:fs';
 import contactRoutes from './routes/contact.js';
 import donationRoutes from './routes/donations.js';
 import { resolveAllowedOrigins } from './utils/mpesaService.js';
@@ -13,6 +14,7 @@ dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+const PAPERS_DIR = path.resolve(__dirname, 'papers');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -25,6 +27,8 @@ app.use(
     contentSecurityPolicy: false,
     frameguard: false,
     crossOriginEmbedderPolicy: false,
+    crossOriginOpenerPolicy: false,
+    crossOriginResourcePolicy: false,
   })
 );
 app.use(morgan('dev'));
@@ -52,34 +56,68 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
+function sendInlinePdf(res, filePath) {
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', 'inline');
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.sendFile(filePath);
+}
+
 // ── ROUTES (before static files) ──
 app.get('/', (req, res) => {
-  res.sendFile(__dirname + '/landing.html');
+  res.sendFile(path.join(__dirname, 'landing.html'));
 });
 
 app.get('/main', (req, res) => {
-  res.sendFile(__dirname + '/index.html');
+  res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 app.get('/game', (req, res) => {
-  res.sendFile(__dirname + '/game.html');
+  res.sendFile(path.join(__dirname, 'game.html'));
 });
 
 app.get('/donate', (req, res) => {
-  res.sendFile(__dirname + '/donate.html');
+  res.sendFile(path.join(__dirname, 'donate.html'));
+});
+
+app.get('/papers.json', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  res.type('application/json');
+  res.sendFile(path.join(__dirname, 'papers.json'));
+});
+
+app.get('/papers/:file', (req, res) => {
+  const fileName = String(req.params.file || '');
+  if (!/^[A-Za-z0-9._-]+\.pdf$/i.test(fileName)) {
+    return res.status(404).json({ error: 'Paper not found' });
+  }
+  const resolved = path.resolve(PAPERS_DIR, fileName);
+  if (!resolved.startsWith(PAPERS_DIR + path.sep) || !fs.existsSync(resolved)) {
+    return res.status(404).json({ error: 'Paper not found' });
+  }
+  return sendInlinePdf(res, resolved);
+});
+
+app.get('/assets/aistudio/Situationship_research_paper_e6cc493c.pdf', (req, res) => {
+  const canonical = path.resolve(PAPERS_DIR, 'situationship-research-paper.pdf');
+  if (!canonical.startsWith(PAPERS_DIR + path.sep) || !fs.existsSync(canonical)) {
+    return res.status(404).json({ error: 'Paper not found' });
+  }
+  return sendInlinePdf(res, canonical);
 });
 
 app.get('/sw.js', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.setHeader('Service-Worker-Allowed', '/');
   res.type('application/javascript');
-  res.sendFile(__dirname + '/sw.js');
+  res.sendFile(path.join(__dirname, 'sw.js'));
 });
 
 app.get('/manifest.webmanifest', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.type('application/manifest+json');
-  res.sendFile(__dirname + '/manifest.webmanifest');
+  res.sendFile(path.join(__dirname, 'manifest.webmanifest'));
 });
 
 // ── API ROUTES ──
@@ -87,7 +125,7 @@ app.use('/api/contact', contactRoutes);
 app.use('/api/donations', donationRoutes);
 
 // ── STATIC FILES ──
-app.use(express.static(__dirname + '/public'));
+app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.static(__dirname));
 
 // ── HEALTH CHECK ──

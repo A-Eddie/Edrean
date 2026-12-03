@@ -2,7 +2,7 @@
 // Precaches the complete game engine, photorealistic robotics bay assets, icons, and portfolio entry
 // so both /game and /main remain fully playable with zero internet connection.
 
-const CACHE_VERSION = 'cb-offline-v10';
+const CACHE_VERSION = 'cb-offline-v12';
 
 const PRECACHE_ASSETS = [
   '/game',
@@ -108,9 +108,32 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Only handle same-origin requests; never cache API routes
+  // Only handle same-origin requests; never cache API routes or intercept PDFs/range requests
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.toLowerCase().endsWith('.pdf')) return;
+
+  // Network-first for papers.json so newly published papers appear immediately
+  if (url.pathname === '/papers.json') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put('/papers.json', copy));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cache = await caches.open(CACHE_VERSION);
+          return (
+            (await cache.match('/papers.json', { ignoreVary: true })) ||
+            new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+          );
+        })
+    );
+    return;
+  }
 
   // Navigation requests (e.g. /game, /game?autostart=1, /main, /):
   // Try network first with quick fallback to cached route so offline reloads always work.

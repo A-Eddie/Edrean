@@ -11,7 +11,15 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { WORLD_W, WORLD_H, MAX_PARTICLES } from './engine.js';
-import { WORLD_SCALE, PLAY_W_3D, PLAY_D_3D, world2DTo3D, world3DTo2D, simAngleToYaw } from './coords3d.js';
+import {
+  WORLD_SCALE,
+  PLAY_W_3D,
+  PLAY_D_3D,
+  world2DTo3D,
+  world3DTo2D,
+  simAngleToYaw,
+  computeAdaptiveCameraPose,
+} from './coords3d.js';
 import {
   createSharedAssets,
   createPlayerRoverModel,
@@ -63,7 +71,12 @@ export function createGameRenderer3D(canvas) {
   const gl = renderer.getContext();
   const isSoftwareGl = detectSoftwareWebGL(gl);
 
-  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+  const isCompactTouch =
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(pointer: coarse)')?.matches) &&
+    Math.min(window.innerWidth || 900, window.innerHeight || 540) <= 520;
+
+  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isCompactTouch ? 1.65 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.14;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -82,8 +95,8 @@ export function createGameRenderer3D(canvas) {
   envScene.dispose();
   pmrem.dispose();
 
-  // Perspective camera (angled tactical 3D robotics bay view)
-  const camera = new THREE.PerspectiveCamera(42, 16 / 10, 0.5, 160);
+  // Perspective camera (far=240 accommodates the 126m Nairobi equatorial sky dome on portrait pull-back)
+  const camera = new THREE.PerspectiveCamera(42, 16 / 10, 0.5, 240);
   camera.position.set(0, 20, 15);
   camera.lookAt(0, 0, 0);
 
@@ -105,7 +118,8 @@ export function createGameRenderer3D(canvas) {
   const keyLight = new THREE.DirectionalLight(0xffebd0, 2.38);
   keyLight.position.set(16, 26, 14);
   keyLight.castShadow = !isSoftwareGl;
-  keyLight.shadow.mapSize.set(1024, 1024);
+  const shadowRes = isCompactTouch ? 512 : 1024;
+  keyLight.shadow.mapSize.set(shadowRes, shadowRes);
   keyLight.shadow.camera.near = 4;
   keyLight.shadow.camera.far = 68;
   keyLight.shadow.camera.left = -21;
@@ -163,21 +177,24 @@ export function createGameRenderer3D(canvas) {
     nairobiEnv.group.visible = isNairobi;
 
     if (isNairobi) {
-      scene.background.setHex(0x1b263b);
-      scene.fog.color.setHex(0x1b263b);
-      scene.fog.density = 0.0085;
-      hemiLight.color.setHex(0x95b8eb);
-      hemiLight.groundColor.setHex(0x463226);
-      hemiLight.intensity = 0.96;
-      keyLight.color.setHex(0xffd6a5);
-      keyLight.intensity = 2.65;
-      keyLight.position.set(20, 24, 16);
-      rimLight.color.setHex(0x78a8ff);
-      rimLight.intensity = 1.1;
-      gantryLightL.intensity = 1.6;
-      gantryLightR.intensity = 1.6;
-      dustMat.color.setHex(0xffd2a0);
-      dustMat.opacity = 0.28;
+      scene.background.setHex(0x28263c);
+      scene.fog.color.setHex(0x362b42);
+      scene.fog.density = 0.0064;
+      hemiLight.color.setHex(0x9ec0f2);
+      hemiLight.groundColor.setHex(0x5c3c2b);
+      hemiLight.intensity = 1.04;
+      keyLight.color.setHex(0xffcb8c);
+      keyLight.intensity = 2.85;
+      keyLight.position.set(20, 21, 14);
+      rimLight.color.setHex(0xffa76c);
+      rimLight.intensity = 1.32;
+      rimLight.position.set(-22, 14, -22);
+      gantryLightL.color.setHex(0xffbe6b);
+      gantryLightL.intensity = 1.75;
+      gantryLightR.color.setHex(0xffbe6b);
+      gantryLightR.intensity = 1.75;
+      dustMat.color.setHex(0xffd29a);
+      dustMat.opacity = 0.26;
     } else {
       scene.background.setHex(0x0c121a);
       scene.fog.color.setHex(0x0c121a);
@@ -190,7 +207,10 @@ export function createGameRenderer3D(canvas) {
       keyLight.position.set(16, 26, 14);
       rimLight.color.setHex(0x6dbaff);
       rimLight.intensity = 1.24;
+      rimLight.position.set(-18, 12, -16);
+      gantryLightL.color.setHex(0xffbd75);
       gantryLightL.intensity = 2.2;
+      gantryLightR.color.setHex(0xffbd75);
       gantryLightR.intensity = 2.2;
       dustMat.color.setHex(0xffddb0);
       dustMat.opacity = 0.42;
@@ -1044,13 +1064,28 @@ export function createGameRenderer3D(canvas) {
       arenaEnv.hoistTrolley.position.x = Math.sin(t * 0.14) * 7.2;
     }
 
-    // Elevated Nairobi Expressway commuter traffic gliding smoothly across the viaduct
-    if (currentMapId === 'nairobi' && nairobiEnv.movingTraffic) {
-      for (let i = 0; i < nairobiEnv.movingTraffic.length; i++) {
-        const car = nairobiEnv.movingTraffic[i];
-        car.position.x += car.userData.dir * car.userData.speed * dt;
-        if (car.position.x > 35) car.position.x = -35;
-        if (car.position.x < -35) car.position.x = 35;
+    // Elevated Nairobi Expressway commuter traffic, waving Kenyan flags & skyline aviation strobes
+    if (currentMapId === 'nairobi') {
+      if (nairobiEnv.movingTraffic) {
+        for (let i = 0; i < nairobiEnv.movingTraffic.length; i++) {
+          const car = nairobiEnv.movingTraffic[i];
+          car.position.x += car.userData.dir * car.userData.speed * dt;
+          if (car.position.x > 38) car.position.x = -38;
+          if (car.position.x < -38) car.position.x = 38;
+        }
+      }
+      if (nairobiEnv.animatedFlags) {
+        for (let i = 0; i < nairobiEnv.animatedFlags.length; i++) {
+          const flag = nairobiEnv.animatedFlags[i];
+          flag.rotation.y = (flag.userData.baseRotY || 0.25) + Math.sin(t * 2.6 + (flag.userData.phase || i)) * 0.22;
+        }
+      }
+      if (nairobiEnv.pulsingBeacons) {
+        for (let i = 0; i < nairobiEnv.pulsingBeacons.length; i++) {
+          const b = nairobiEnv.pulsingBeacons[i];
+          const pulse = 0.8 + 0.45 * Math.sin(t * 3.4 + i * 1.1);
+          b.scale.setScalar(pulse);
+        }
       }
     }
 
@@ -1085,29 +1120,26 @@ export function createGameRenderer3D(canvas) {
 
   function updateCamera(state, dt) {
     const aspect = camera.aspect || 1.6;
-    const narrowFactor = aspect < 1.0 ? Math.min(1.55, 1.05 / Math.max(0.45, aspect)) : 1.0;
     const isNairobi = state.mapId === 'nairobi';
     const mapSwitched = lastCamMapId !== state.mapId;
+    const pose = computeAdaptiveCameraPose(aspect, state.mapId, state.phase === 'title' ? 'title' : 'playing');
 
     if (state.phase === 'title') {
       const orbitAngle = state.time * 0.15;
-      const radius = 17.8 * narrowFactor;
       if (isNairobi) {
-        // Low dramatic hero angle framing the Nairobi CBD intersection, Kenyan Expressway gantry sign, KICC, and Times Tower on the open right two-thirds
         scratchCamGoal.set(
-          Math.sin(orbitAngle) * 5.2 - 4.4,
-          6.4 * narrowFactor,
-          Math.cos(orbitAngle) * 2.2 + 15.6 * narrowFactor
+          Math.sin(orbitAngle) * pose.orbitRadius + pose.baseX,
+          pose.baseY,
+          Math.cos(orbitAngle) * 2.2 + pose.baseZ
         );
-        scratchLookGoal.set(1.6, 5.0, -13.0);
+        scratchLookGoal.set(pose.lookX, pose.lookY, pose.lookZ);
       } else {
-        const height = 10.4 * narrowFactor;
         scratchCamGoal.set(
-          Math.sin(orbitAngle) * radius - 3.6,
-          height,
-          Math.cos(orbitAngle) * radius * 0.5 + 9.6
+          Math.sin(orbitAngle) * pose.orbitRadius + pose.baseX,
+          pose.baseY,
+          Math.cos(orbitAngle) * pose.orbitRadius * 0.5 + pose.baseZ
         );
-        scratchLookGoal.set(-2.2, 1.0, -1.0);
+        scratchLookGoal.set(pose.lookX, pose.lookY, pose.lookZ);
       }
 
       if (!camInitialized || lastPhase !== 'title' || mapSwitched) {
@@ -1119,22 +1151,16 @@ export function createGameRenderer3D(canvas) {
         camCurrentPos.lerp(scratchCamGoal, alpha);
         camCurrentLook.lerp(scratchLookGoal, alpha);
       }
-      camera.fov += ((isNairobi ? 46 : 43) - camera.fov) * (1 - Math.exp(-6 * dt));
+      camera.fov += (pose.fov - camera.fov) * (1 - Math.exp(-6 * dt));
     } else {
       const pPos = world2DTo3D(state.player.x, state.player.y, 0);
-      const followX = pPos.x * 0.36;
-      const followZ = pPos.z * 0.32;
+      const followX = pPos.x * pose.followScaleX;
+      const followZ = pPos.z * pose.followScaleZ;
       const shakeX = (state.shakeX || 0) * WORLD_SCALE * 1.45;
       const shakeZ = (state.shakeY || 0) * WORLD_SCALE * 1.45;
 
-      // On Nairobi, tilt slightly lower and step back subtly so the Expressway gantry sign & KICC skyline frame the northern horizon cleanly
-      const baseHeight = (isNairobi ? 13.8 : 16.2) * narrowFactor;
-      const baseBack = (isNairobi ? 18.6 : 16.6) * narrowFactor;
-      const lookY = isNairobi ? 1.25 : 0.65;
-      const lookZOff = isNairobi ? -2.4 : -1.2;
-
-      scratchCamGoal.set(followX + shakeX, baseHeight, followZ + baseBack + shakeZ);
-      scratchLookGoal.set(followX * 0.9 + shakeX * 0.4, lookY, followZ * 0.85 + lookZOff + shakeZ * 0.4);
+      scratchCamGoal.set(followX + shakeX, pose.height, followZ + pose.back + shakeZ);
+      scratchLookGoal.set(followX * 0.9 + shakeX * 0.4, pose.lookY, followZ * 0.85 + pose.lookZOffset + shakeZ * 0.4);
 
       if (mapSwitched) {
         camCurrentPos.copy(scratchCamGoal);
@@ -1145,7 +1171,7 @@ export function createGameRenderer3D(canvas) {
         camCurrentLook.lerp(scratchLookGoal, alpha);
       }
 
-      const targetFov = state.player.dashTimer > 0 ? 47.5 : isNairobi ? 44.5 : 43;
+      const targetFov = state.player.dashTimer > 0 ? pose.dashFov : pose.fov;
       camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-10 * dt));
     }
 

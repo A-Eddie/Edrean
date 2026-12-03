@@ -23,7 +23,7 @@ import { createGameAudio } from './audio.js';
 import { renderGame, initRendererAssets } from './renderer.js';
 import { createGameRenderer3D } from './renderer3d.js';
 import { initOfflineSupport } from './offline.js';
-import { computeJoystickVector } from './joystick.js';
+import { computeJoystickVector, computeGamepadInput } from './joystick.js';
 
 const STORAGE_BEST_SCORE = 'cb_best_score_v1';
 const STORAGE_BEST_WAVE = 'cb_best_wave_v1';
@@ -156,7 +156,7 @@ function buildShellMarkup(mode) {
           </div>
         </div>
 
-        <p class="cb-control-hint">Joystick / WASD Move · Click / Space Fire · Shift Dash · 1–3 Weapons · B Beats · P Pause</p>
+        <p class="cb-control-hint">Touch / Joystick · WASD Move · Fire / Shift Dash · 1–3 Weapons · Gamepad Ready</p>
       </div>
 
       <!-- PLAYING HUD -->
@@ -384,6 +384,36 @@ export function mountCircuitBreaker(container, options = {}) {
     root.dataset.renderer = 'canvas2d';
   }
 
+  // Graceful WebGL context-loss & restoration handling across mobile browsers / tab switches
+  const onWebglContextLost = (e) => {
+    e.preventDefault();
+  };
+  const onWebglContextRestored = () => {
+    resizeCanvas();
+    needsStaticRedraw = true;
+    drawCurrentFrame(null);
+  };
+  canvas.addEventListener('webglcontextlost', onWebglContextLost);
+  canvas.addEventListener('webglcontextrestored', onWebglContextRestored);
+
+  // Detect touch-first devices (phones, iPads, Android tablets, foldables, hybrid screens)
+  function detectInitialInputMode() {
+    if (typeof window === 'undefined') return 'pointer';
+    const coarse = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+    const anyCoarse = Boolean(window.matchMedia?.('(any-pointer: coarse)')?.matches);
+    const touchCapable = (navigator?.maxTouchPoints || 0) > 0;
+    if (coarse || ((anyCoarse || touchCapable) && window.innerWidth <= 1180)) {
+      return 'touch';
+    }
+    return 'pointer';
+  }
+  root.dataset.input = detectInitialInputMode();
+  function setInputMode(nextMode) {
+    if (root.dataset.input !== nextMode) {
+      root.dataset.input = nextMode;
+    }
+  }
+
   const layerTitle = root.querySelector('[data-layer="title"]');
   const layerHud = root.querySelector('[data-layer="hud"]');
   const layerTouch = root.querySelector('[data-layer="touch"]');
@@ -501,18 +531,32 @@ export function mountCircuitBreaker(container, options = {}) {
 
   const resizeObserver = new ResizeObserver(() => resizeCanvas());
   resizeObserver.observe(canvas);
+  const onViewportChange = () => {
+    resizeCanvas();
+    needsStaticRedraw = true;
+  };
+  window.addEventListener('orientationchange', onViewportChange);
+  window.visualViewport?.addEventListener('resize', onViewportChange);
   resizeCanvas();
 
-  // Unified input hub (continuous analog joystick + held WASD + edge-triggered justPressed)
+  // Unified input hub (multi-touch analog joystick + canvas aim + WASD + Gamepad API)
   const keysPressed = new Set();
-  const touchHeld = { fire: false };
+  const touchHeld = { fire: false, firePointerId: null };
   const joystickState = {
     pointerId: null,
     x: 0,
     y: 0,
     active: false,
   };
+  const gamepadPrev = {
+    fire: false,
+    dash: false,
+    weaponNext: false,
+    pause: false,
+    start: false,
+  };
   const inputState = {
+    canvasPointerId: null,
     pointerActive: false,
     pointerX: WORLD_W * 0.5,
     pointerY: WORLD_H * 0.5,
@@ -540,10 +584,12 @@ export function mountCircuitBreaker(container, options = {}) {
 
   function clearInputs() {
     keysPressed.clear();
+    inputState.canvasPointerId = null;
     inputState.mouseDown = false;
     inputState.fireJustPressed = false;
     inputState.dashJustPressed = false;
     touchHeld.fire = false;
+    touchHeld.firePointerId = null;
     resetJoystick();
   }
 
@@ -976,8 +1022,13 @@ export function mountCircuitBreaker(container, options = {}) {
     }
   });
 
-  // Canvas pointer aiming & firing
+  // Canvas pointer aiming & firing (isolated pointerId so left-thumb joystick never cancels canvas aim/fire)
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') {
+      setInputMode('touch');
+      if (e.pointerId === joystickState.pointerId || e.pointerId === touchHeld.firePointerId) return;
+      if (inputState.canvasPointerId !== null && e.pointerId !== inputState.canvasPointerId) return;
+    }
     const world = screenToWorld(e.clientX, e.clientY);
     inputState.pointerActive = true;
     inputState.pointerX = world.x;
@@ -986,8 +1037,15 @@ export function mountCircuitBreaker(container, options = {}) {
 
   canvas.addEventListener('pointerdown', (e) => {
     audio.unlock();
+    if (e.pointerType === 'touch') {
+      setInputMode('touch');
+    } else if (e.pointerType === 'mouse') {
+      setInputMode('pointer');
+    }
     if (state.phase !== 'playing') return;
+    if (e.pointerId === joystickState.pointerId || e.pointerId === touchHeld.firePointerId) return;
     canvas.focus({ preventScroll: true });
+    inputState.canvasPointerId = e.pointerId;
     const world = screenToWorld(e.clientX, e.clientY);
     inputState.pointerActive = true;
     inputState.pointerX = world.x;
@@ -1000,9 +1058,14 @@ export function mountCircuitBreaker(container, options = {}) {
     }
   });
 
-  window.addEventListener('pointerup', () => {
-    inputState.mouseDown = false;
-  });
+  const onWindowPointerUp = (e) => {
+    if (inputState.canvasPointerId === null || e.pointerId === inputState.canvasPointerId) {
+      inputState.mouseDown = false;
+      inputState.canvasPointerId = null;
+    }
+  };
+  window.addEventListener('pointerup', onWindowPointerUp);
+  window.addEventListener('pointercancel', onWindowPointerUp);
 
   canvas.addEventListener('contextmenu', (e) => {
     if (state.phase === 'playing') e.preventDefault();
@@ -1068,30 +1131,51 @@ export function mountCircuitBreaker(container, options = {}) {
     refs.joystick.addEventListener('lostpointercapture', releaseJoystick);
   }
 
-  // Touch action buttons (DASH & FIRE)
+  // Touch action buttons (DASH & FIRE) with per-pointerId capture for rock-solid multi-touch
   root.querySelectorAll('[data-touch]').forEach((btn) => {
     const key = btn.dataset.touch;
+    let activePointerId = null;
     const onDown = (e) => {
       e.preventDefault();
       e.stopPropagation();
       audio.unlock();
+      if (e.pointerType === 'touch') setInputMode('touch');
+      activePointerId = e.pointerId;
+      try {
+        btn.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore synthetic events
+      }
       btn.classList.add('is-active');
       if (key === 'dash') {
         inputState.dashJustPressed = true;
       } else if (key === 'fire') {
         touchHeld.fire = true;
+        touchHeld.firePointerId = e.pointerId;
         inputState.fireJustPressed = true;
       }
     };
     const onUp = (e) => {
+      if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
       e.preventDefault();
+      try {
+        if (e.pointerId !== undefined && btn.hasPointerCapture?.(e.pointerId)) {
+          btn.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore release errors
+      }
+      activePointerId = null;
       btn.classList.remove('is-active');
-      if (key === 'fire') touchHeld.fire = false;
+      if (key === 'fire') {
+        touchHeld.fire = false;
+        touchHeld.firePointerId = null;
+      }
     };
     btn.addEventListener('pointerdown', onDown);
     btn.addEventListener('pointerup', onUp);
-    btn.addEventListener('pointerleave', onUp);
     btn.addEventListener('pointercancel', onUp);
+    btn.addEventListener('lostpointercapture', onUp);
   });
 
   // Keyboard listener on window with focus/form safety
@@ -1250,20 +1334,71 @@ export function mountCircuitBreaker(container, options = {}) {
 
     needsStaticRedraw = true;
 
+    // Poll W3C Gamepad API (Xbox / PlayStation / Bluetooth phone & tablet controllers)
+    let gpMoveX = 0;
+    let gpMoveY = 0;
+    let gpFireHeld = false;
+    let gpFireJustPressed = false;
+    let gpDashJustPressed = false;
+    let gpWeaponId = null;
+    const rawPads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : null;
+    if (rawPads) {
+      let activePad = null;
+      for (let i = 0; i < rawPads.length; i++) {
+        if (rawPads[i] && rawPads[i].connected) {
+          activePad = rawPads[i];
+          break;
+        }
+      }
+      const gp = computeGamepadInput(activePad);
+      if (gp.connected) {
+        if (gp.active) setInputMode('gamepad');
+        if (state.phase === 'title' && gp.startHeld && !gamepadPrev.start) {
+          handleStartGame();
+        } else if ((state.phase === 'playing' || state.phase === 'paused') && gp.pauseHeld && !gamepadPrev.pause) {
+          handleTogglePause();
+        }
+        if (state.phase === 'playing') {
+          gpMoveX = gp.moveX;
+          gpMoveY = gp.moveY;
+          gpFireHeld = gp.fireHeld;
+          gpFireJustPressed = gp.fireHeld && !gamepadPrev.fire;
+          gpDashJustPressed = gp.dashHeld && !gamepadPrev.dash;
+          if (gp.weaponNextHeld && !gamepadPrev.weaponNext) {
+            const idx = WEAPON_ORDER.indexOf(state.player.weaponId);
+            gpWeaponId = WEAPON_ORDER[(idx + 1) % WEAPON_ORDER.length];
+          }
+          if (gp.aimActive) {
+            inputState.pointerActive = true;
+            inputState.pointerX = state.player.x + gp.aimX * 180;
+            inputState.pointerY = state.player.y + gp.aimY * 180;
+          }
+        }
+        gamepadPrev.fire = gp.fireHeld;
+        gamepadPrev.dash = gp.dashHeld;
+        gamepadPrev.weaponNext = gp.weaponNextHeld;
+        gamepadPrev.pause = gp.pauseHeld;
+        gamepadPrev.start = gp.startHeld;
+      }
+    }
+
+    const moveX = Math.abs(joystickState.x) >= Math.abs(gpMoveX) ? joystickState.x : gpMoveX;
+    const moveY = Math.abs(joystickState.y) >= Math.abs(gpMoveY) ? joystickState.y : gpMoveY;
+
     const frameInput = {
       up: keysPressed.has('KeyW'),
       down: keysPressed.has('KeyS'),
       left: keysPressed.has('KeyA'),
       right: keysPressed.has('KeyD'),
-      moveX: joystickState.x,
-      moveY: joystickState.y,
-      fireHeld: inputState.mouseDown || keysPressed.has('Space') || keysPressed.has('KeyJ') || touchHeld.fire,
-      fireJustPressed: inputState.fireJustPressed,
-      dashJustPressed: inputState.dashJustPressed,
+      moveX,
+      moveY,
+      fireHeld: inputState.mouseDown || keysPressed.has('Space') || keysPressed.has('KeyJ') || touchHeld.fire || gpFireHeld,
+      fireJustPressed: inputState.fireJustPressed || gpFireJustPressed,
+      dashJustPressed: inputState.dashJustPressed || gpDashJustPressed,
       pointerActive: inputState.pointerActive,
       pointerX: inputState.pointerX,
       pointerY: inputState.pointerY,
-      weaponId: inputState.pendingWeaponId,
+      weaponId: inputState.pendingWeaponId || gpWeaponId,
     };
 
     // Consume single-frame edge flags
@@ -1332,6 +1467,12 @@ export function mountCircuitBreaker(container, options = {}) {
       offline.destroy();
       audio.destroy?.();
       renderer3d?.dispose?.();
+      canvas.removeEventListener('webglcontextlost', onWebglContextLost);
+      canvas.removeEventListener('webglcontextrestored', onWebglContextRestored);
+      window.removeEventListener('orientationchange', onViewportChange);
+      window.visualViewport?.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('pointerup', onWindowPointerUp);
+      window.removeEventListener('pointercancel', onWindowPointerUp);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlurOrHidden);

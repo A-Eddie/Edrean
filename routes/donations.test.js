@@ -9,20 +9,25 @@ import {
   DEFAULT_HOSTED_ORIGIN,
   ValidationError,
   clearRateLimitStore,
+  clearTokenCache,
   clearTransactionStore,
   createStkPush,
   getDarajaConfig,
+  getPublicDonationConfig,
+  isAllowedRequestOrigin,
   normalizeKenyanPhone,
   processStkCallback,
   queryStkPushStatus,
   resolveAllowedOrigins,
   resolveCallbackUrl,
+  resolveRequestOrigin,
   validateDonationInput,
   verifyCallbackToken,
 } from '../utils/mpesaService.js';
 import stkPushHandler from '../netlify/functions/mpesa-stk-push.mjs';
 import callbackHandler from '../netlify/functions/mpesa-callback.mjs';
 import statusHandler from '../netlify/functions/mpesa-status.mjs';
+import configHandler from '../netlify/functions/mpesa-config.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -89,6 +94,7 @@ test('supports 5 to 7 digit PayBill/Till shortcodes and partyB', () => {
 
 test('createStkPush sends properly formatted Daraja OAuth and STK Push request with Netlify callback URL', async () => {
   clearTransactionStore();
+  clearTokenCache();
   const calls = [];
   const mockFetch = async (url, options = {}) => {
     calls.push({ url, options });
@@ -261,4 +267,146 @@ test('Netlify functions and netlify.toml wire edreanochieng.netlify.app routes a
   const statusJson = await statusRes.json();
   assert.equal(statusJson.status, 'completed');
   assert.equal(statusJson.receiptNumber, 'NTL987654');
+});
+
+test('caches OAuth access token across STK push and status queries, normalizes env aliases, and derives public HTTPS callback origin', async () => {
+  clearTransactionStore();
+  clearTokenCache();
+
+  const normalizedCfg = getDarajaConfig(
+    {
+      MPESA_CONSUMER_KEY: '"quoted-key"',
+      MPESA_CONSUMER_SECRET: "'quoted-secret'",
+      MPESA_SHORTCODE: ' 600123 ',
+      MPESA_PASSKEY: ' "passkey-abc" ',
+      MPESA_ENV: 'live',
+      MPESA_TRANSACTION_TYPE: 'till',
+    },
+    { requestOrigin: 'https://my-app.europe-west2.run.app' }
+  );
+  assert.equal(normalizedCfg.environment, 'production');
+  assert.equal(normalizedCfg.apiBaseUrl, 'https://api.safaricom.co.ke');
+  assert.equal(normalizedCfg.transactionType, 'CustomerBuyGoodsOnline');
+  assert.equal(normalizedCfg.consumerKey, 'quoted-key');
+  assert.equal(normalizedCfg.consumerSecret, 'quoted-secret');
+  assert.equal(
+    normalizedCfg.callbackUrl,
+    'https://my-app.europe-west2.run.app/api/donations/callback'
+  );
+
+  // When MPESA_ENV and MPESA_TRANSACTION_TYPE are omitted with a non-sandbox shortcode & distinct PartyB
+  const inferredProd = getDarajaConfig({
+    MPESA_CONSUMER_KEY: 'live-key',
+    MPESA_CONSUMER_SECRET: 'live-secret',
+    MPESA_SHORTCODE: '412345',
+    MPESA_PARTY_B: '9123456',
+    MPESA_PASSKEY: 'live-passkey',
+  });
+  assert.equal(inferredProd.environment, 'production');
+  assert.equal(inferredProd.transactionType, 'CustomerBuyGoodsOnline');
+
+  // Localhost requestOrigin must NOT override default hosted callback
+  assert.equal(
+    resolveCallbackUrl({}, 'http://localhost:3000'),
+    DEFAULT_CALLBACK_URL
+  );
+
+  let oauthCalls = 0;
+  const mockFetch = async (url) => {
+    if (url.includes('/oauth/v1/generate')) {
+      oauthCalls += 1;
+      return new Response(
+        JSON.stringify({ access_token: `tok-${oauthCalls}`, expires_in: '3599' }),
+        { status: 200 }
+      );
+    }
+    if (url.includes('/mpesa/stkpush/v1/processrequest')) {
+      return new Response(
+        JSON.stringify({
+          MerchantRequestID: 'm-1',
+          CheckoutRequestID: 'ws_CO_CACHE_TEST_0001',
+          ResponseCode: '0',
+        }),
+        { status: 200 }
+      );
+    }
+    if (url.includes('/mpesa/stkpushquery/v1/query')) {
+      return new Response(
+        JSON.stringify({ errorCode: '500.001.1001', errorMessage: 'The transaction is being processed' }),
+        { status: 500 }
+      );
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  await createStkPush({ amount: 100, phoneNumber: '254712345678' }, mockFetch, MOCK_ENV);
+  const status = await queryStkPushStatus('ws_CO_CACHE_TEST_0001', mockFetch, MOCK_ENV);
+  assert.equal(status.status, 'pending');
+  assert.equal(oauthCalls, 1, 'OAuth token should be cached between STK Push and status poll');
+});
+
+test('supports proxy-forwarded same-origin CORS, safe public donation config, and persisted canonical PDF', async () => {
+  // Reverse-proxied Cloud Run / Netlify custom domain same-origin request
+  const proxyHeaders = new Headers({
+    Origin: 'https://preview-site.run.app',
+    'X-Forwarded-Host': 'preview-site.run.app',
+    'X-Forwarded-Proto': 'https',
+  });
+  assert.equal(
+    resolveRequestOrigin(proxyHeaders, 'http://127.0.0.1:3000/api/donations/stk-push'),
+    'https://preview-site.run.app'
+  );
+  assert.equal(
+    isAllowedRequestOrigin(
+      'https://preview-site.run.app',
+      proxyHeaders,
+      'http://127.0.0.1:3000/api/donations/stk-push',
+      {}
+    ),
+    true
+  );
+  assert.equal(
+    isAllowedRequestOrigin(
+      'https://attacker.example',
+      proxyHeaders,
+      'http://127.0.0.1:3000/api/donations/stk-push',
+      {}
+    ),
+    false
+  );
+
+  // Public config never leaks secret credentials
+  const unconfigured = getPublicDonationConfig({ MPESA_PUBLIC_TILL: '123456' });
+  assert.equal(unconfigured.stkReady, false);
+  assert.deepEqual(unconfigured.manualPay, {
+    till: '123456',
+    paybill: null,
+    account: null,
+    phone: null,
+  });
+
+  const configured = getPublicDonationConfig(MOCK_ENV);
+  assert.equal(configured.stkReady, true);
+  assert.equal(configured.environment, 'sandbox');
+  assert.equal('consumerKey' in configured, false);
+  assert.equal('passkey' in configured, false);
+
+  const cfgRes = await configHandler(
+    new Request('https://edreanochieng.netlify.app/api/donations/config', {
+      method: 'GET',
+      headers: { Origin: 'https://edreanochieng.netlify.app' },
+    })
+  );
+  assert.equal(cfgRes.status, 200);
+  const cfgJson = await cfgRes.json();
+  assert.equal(typeof cfgJson.stkReady, 'boolean');
+
+  // Verify permanent research paper PDF and papers.json reference exist on disk
+  const papers = JSON.parse(fs.readFileSync(path.join(ROOT, 'papers.json'), 'utf8'));
+  assert.ok(Array.isArray(papers) && papers.length >= 1);
+  const pdfRelPath = papers[0].pdfUrl.replace(/^\//, '');
+  const pdfFullPath = path.join(ROOT, pdfRelPath);
+  assert.ok(fs.existsSync(pdfFullPath), `Expected PDF to exist at ${pdfFullPath}`);
+  const header = fs.readFileSync(pdfFullPath).subarray(0, 5).toString('utf8');
+  assert.equal(header, '%PDF-');
 });

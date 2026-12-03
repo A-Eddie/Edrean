@@ -10,6 +10,8 @@ import {
   formatTaskProgressLabel,
   getTaskFraction,
 } from './engine.js';
+import { computeAdaptiveCameraPose } from './coords3d.js';
+import { computeGamepadInput } from './joystick.js';
 
 test('Nairobi City theater can be selected and initializes OP 01 Capture Relay task', () => {
   const state = createGameState({ seed: 42 });
@@ -163,3 +165,56 @@ test('OP 03 -> OP 04 -> OP 05: Warhead intercept, Siege Turret firing, and Nairo
   assert.equal(state.endSnapshot.mapId, 'nairobi');
   assert.equal(state.endSnapshot.tasksCompleted, 5);
 });
+
+test('computeAdaptiveCameraPose pulls camera back and widens FOV on portrait phones & tablets while staying crisp on desktop and landscape phones', () => {
+  const desktop = computeAdaptiveCameraPose(1440 / 900, 'nairobi', 'playing');
+  const tabletPortrait = computeAdaptiveCameraPose(768 / 1024, 'nairobi', 'playing');
+  const phonePortrait = computeAdaptiveCameraPose(390 / 844, 'nairobi', 'playing');
+  const phoneLandscape = computeAdaptiveCameraPose(844 / 390, 'nairobi', 'playing');
+
+  assert.ok(phonePortrait.narrowScale > tabletPortrait.narrowScale, 'portrait phone pulls back further than portrait tablet');
+  assert.ok(tabletPortrait.narrowScale > desktop.narrowScale, 'portrait tablet pulls back further than desktop');
+  assert.ok(phonePortrait.fov > desktop.fov, 'portrait phone widens vertical FOV to keep full playfield visible');
+  assert.ok(phoneLandscape.height < desktop.height, 'short landscape phone steps closer so actors stay clear');
+  assert.ok(phonePortrait.dashFov > phonePortrait.fov);
+
+  const titleDesktop = computeAdaptiveCameraPose(1440 / 900, 'nairobi', 'title');
+  const titlePhone = computeAdaptiveCameraPose(390 / 844, 'nairobi', 'title');
+  assert.ok(Number.isFinite(titleDesktop.baseZ) && Number.isFinite(titlePhone.baseZ));
+  assert.ok(titlePhone.baseZ > titleDesktop.baseZ, 'title camera pulls back on portrait phone to frame KICC & Britam skyline');
+});
+
+test('computeGamepadInput normalizes twin sticks, D-pad fallback, and fire/dash/weapon/pause buttons', () => {
+  const disconnected = computeGamepadInput(null);
+  assert.equal(disconnected.connected, false);
+  assert.equal(disconnected.active, false);
+
+  // Deadzone suppresses stick drift
+  const drifting = computeGamepadInput({
+    connected: true,
+    axes: [0.05, -0.04, 0.02, 0.01],
+    buttons: [],
+  });
+  assert.equal(drifting.connected, true);
+  assert.equal(drifting.active, false);
+  assert.equal(drifting.moveX, 0);
+
+  // Active twin-stick + RT fire + LB dash + RB weapon switch
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+  buttons[7] = { pressed: true, value: 0.9 };
+  buttons[4] = { pressed: true, value: 1 };
+  buttons[5] = { pressed: true, value: 1 };
+  const active = computeGamepadInput({
+    connected: true,
+    axes: [0.85, 0, 0, -0.92],
+    buttons,
+  });
+  assert.equal(active.active, true);
+  assert.ok(active.moveX > 0.7);
+  assert.equal(active.aimActive, true);
+  assert.ok(active.aimY < -0.7);
+  assert.equal(active.fireHeld, true);
+  assert.equal(active.dashHeld, true);
+  assert.equal(active.weaponNextHeld, true);
+});
+

@@ -372,6 +372,236 @@
     };
   }
 
+  let pdfJsPromise = null;
+  function loadPdfJs() {
+    if (!pdfJsPromise) {
+      pdfJsPromise = import('/vendor/pdfjs/pdf.min.mjs').then((lib) => {
+        if (lib.GlobalWorkerOptions) {
+          lib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
+        }
+        return lib;
+      });
+    }
+    return pdfJsPromise;
+  }
+
+  function createPdfCanvasReader(paper) {
+    const viewer = document.createElement('div');
+    viewer.className = 'paper-pdf-viewer';
+    viewer.hidden = true;
+    viewer.tabIndex = -1;
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'paper-pdf-toolbar';
+
+    const navControls = document.createElement('div');
+    navControls.className = 'paper-pdf-controls';
+
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'paper-pdf-btn';
+    prevBtn.textContent = '← Prev';
+    prevBtn.disabled = true;
+
+    const pageIndicator = document.createElement('span');
+    pageIndicator.className = 'paper-pdf-indicator';
+    pageIndicator.textContent = 'Loading…';
+
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'paper-pdf-btn';
+    nextBtn.textContent = 'Next →';
+    nextBtn.disabled = true;
+
+    navControls.append(prevBtn, pageIndicator, nextBtn);
+
+    const zoomControls = document.createElement('div');
+    zoomControls.className = 'paper-pdf-controls';
+
+    const zoomOutBtn = document.createElement('button');
+    zoomOutBtn.type = 'button';
+    zoomOutBtn.className = 'paper-pdf-btn';
+    zoomOutBtn.setAttribute('aria-label', 'Zoom out');
+    zoomOutBtn.textContent = '−';
+    zoomOutBtn.disabled = true;
+
+    const zoomIndicator = document.createElement('span');
+    zoomIndicator.className = 'paper-pdf-indicator';
+    zoomIndicator.textContent = '100%';
+
+    const zoomInBtn = document.createElement('button');
+    zoomInBtn.type = 'button';
+    zoomInBtn.className = 'paper-pdf-btn';
+    zoomInBtn.setAttribute('aria-label', 'Zoom in');
+    zoomInBtn.textContent = '+';
+    zoomInBtn.disabled = true;
+
+    const openLink = document.createElement('a');
+    openLink.className = 'paper-pdf-btn';
+    openLink.href = paper.pdfUrl;
+    openLink.target = '_blank';
+    openLink.rel = 'noopener noreferrer';
+    openLink.textContent = 'Open PDF ↗';
+
+    zoomControls.append(zoomOutBtn, zoomIndicator, zoomInBtn, openLink);
+    toolbar.append(navControls, zoomControls);
+
+    const stage = document.createElement('div');
+    stage.className = 'paper-pdf-stage';
+
+    const statusMsg = document.createElement('p');
+    statusMsg.className = 'paper-pdf-status';
+    statusMsg.textContent = 'Loading PDF document…';
+
+    const canvas = document.createElement('canvas');
+    canvas.className = 'paper-pdf-canvas';
+    canvas.hidden = true;
+    canvas.setAttribute('aria-label', `Rendered PDF page for ${paper.title}`);
+
+    stage.append(statusMsg, canvas);
+    viewer.append(toolbar, stage);
+
+    let pdfDoc = null;
+    let currentPage = 1;
+    let zoomFactor = 1;
+    let loading = false;
+    let activeRenderTask = null;
+
+    function updateControls() {
+      const total = pdfDoc ? pdfDoc.numPages : 0;
+      prevBtn.disabled = !pdfDoc || currentPage <= 1;
+      nextBtn.disabled = !pdfDoc || currentPage >= total;
+      zoomOutBtn.disabled = !pdfDoc || zoomFactor <= 0.6;
+      zoomInBtn.disabled = !pdfDoc || zoomFactor >= 2.2;
+      pageIndicator.textContent = total ? `Page ${currentPage} of ${total}` : 'PDF Reader';
+      zoomIndicator.textContent = `${Math.round(zoomFactor * 100)}%`;
+    }
+
+    async function renderPage(pageNum) {
+      if (!pdfDoc) return;
+      currentPage = Math.max(1, Math.min(pageNum, pdfDoc.numPages));
+      updateControls();
+
+      if (activeRenderTask) {
+        try {
+          activeRenderTask.cancel();
+        } catch {
+          // ignore cancelled render task
+        }
+        activeRenderTask = null;
+      }
+
+      try {
+        const page = await pdfDoc.getPage(currentPage);
+        const baseViewport = page.getViewport({ scale: 1 });
+        const availableWidth = Math.max(260, (stage.clientWidth || 720) - 32);
+        const fitScale = Math.min(1.45, availableWidth / baseViewport.width);
+        const cssScale = Math.max(0.45, fitScale * zoomFactor);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        const cssViewport = page.getViewport({ scale: cssScale });
+        const renderViewport = page.getViewport({ scale: cssScale * dpr });
+
+        canvas.width = Math.max(1, Math.floor(renderViewport.width));
+        canvas.height = Math.max(1, Math.floor(renderViewport.height));
+        canvas.style.width = `${Math.floor(cssViewport.width)}px`;
+        canvas.style.height = `${Math.floor(cssViewport.height)}px`;
+
+        const ctx = canvas.getContext('2d', { alpha: false });
+        if (!ctx) {
+          throw new Error('Canvas 2D context unavailable.');
+        }
+
+        const task = page.render({ canvasContext: ctx, viewport: renderViewport });
+        activeRenderTask = task;
+        await task.promise;
+        activeRenderTask = null;
+
+        statusMsg.hidden = true;
+        canvas.hidden = false;
+        stage.scrollTop = 0;
+      } catch (err) {
+        if (err && err.name === 'RenderingCancelledException') return;
+        console.error('PDF page render error:', err);
+        showPdfError('Could not render this page inline. ');
+      }
+    }
+
+    function showPdfError(prefixText) {
+      canvas.hidden = true;
+      statusMsg.hidden = false;
+      statusMsg.textContent = '';
+      statusMsg.append(document.createTextNode(prefixText));
+      const fallbackLink = document.createElement('a');
+      fallbackLink.href = paper.pdfUrl;
+      fallbackLink.target = '_blank';
+      fallbackLink.rel = 'noopener noreferrer';
+      fallbackLink.textContent = 'Open the PDF directly';
+      statusMsg.append(fallbackLink, document.createTextNode('.'));
+      pageIndicator.textContent = 'Preview unavailable';
+    }
+
+    async function ensureLoaded() {
+      if (pdfDoc) {
+        await renderPage(currentPage);
+        return;
+      }
+      if (loading) return;
+      loading = true;
+      statusMsg.hidden = false;
+      statusMsg.textContent = 'Loading PDF document…';
+      pageIndicator.textContent = 'Loading…';
+
+      try {
+        const pdfjsLib = await loadPdfJs();
+        const loadingTask = pdfjsLib.getDocument({
+          url: paper.pdfUrl,
+          withCredentials: false,
+        });
+        pdfDoc = await loadingTask.promise;
+        currentPage = 1;
+        updateControls();
+        await renderPage(1);
+      } catch (err) {
+        console.error('Failed to load PDF via PDF.js:', err);
+        showPdfError('Unable to display the inline PDF preview right now. ');
+      } finally {
+        loading = false;
+      }
+    }
+
+    prevBtn.addEventListener('click', () => {
+      if (pdfDoc && currentPage > 1) renderPage(currentPage - 1);
+    });
+
+    nextBtn.addEventListener('click', () => {
+      if (pdfDoc && currentPage < pdfDoc.numPages) renderPage(currentPage + 1);
+    });
+
+    zoomOutBtn.addEventListener('click', () => {
+      zoomFactor = Math.max(0.6, Math.round((zoomFactor - 0.2) * 10) / 10);
+      renderPage(currentPage);
+    });
+
+    zoomInBtn.addEventListener('click', () => {
+      zoomFactor = Math.min(2.2, Math.round((zoomFactor + 0.2) * 10) / 10);
+      renderPage(currentPage);
+    });
+
+    viewer.addEventListener('keydown', (event) => {
+      if (!pdfDoc || viewer.hidden) return;
+      if (event.key === 'ArrowLeft' && currentPage > 1) {
+        event.preventDefault();
+        renderPage(currentPage - 1);
+      } else if (event.key === 'ArrowRight' && currentPage < pdfDoc.numPages) {
+        event.preventDefault();
+        renderPage(currentPage + 1);
+      }
+    });
+
+    return { viewer, ensureLoaded };
+  }
+
   function createPaperEntry(paper, template) {
     const entry = template.content.firstElementChild.cloneNode(true);
     const meta = entry.querySelector('.paper-meta');
@@ -418,23 +648,16 @@
       previewItem.appendChild(previewBtn);
       links.appendChild(previewItem);
 
-      const viewer = document.createElement('div');
-      viewer.className = 'paper-pdf-viewer';
-      viewer.hidden = true;
+      const { viewer, ensureLoaded } = createPdfCanvasReader(paper);
 
       previewBtn.addEventListener('click', () => {
         const willOpen = viewer.hidden;
-        if (willOpen && !viewer.querySelector('iframe')) {
-          const frame = document.createElement('iframe');
-          frame.className = 'paper-pdf-frame';
-          frame.src = `${paper.pdfUrl}#view=FitH`;
-          frame.title = `PDF preview: ${paper.title}`;
-          frame.loading = 'lazy';
-          viewer.appendChild(frame);
-        }
         viewer.hidden = !willOpen;
         previewBtn.setAttribute('aria-expanded', String(willOpen));
         previewBtn.textContent = willOpen ? 'Hide PDF Preview' : 'Preview PDF';
+        if (willOpen) {
+          ensureLoaded();
+        }
       });
 
       entry.querySelector('article')?.appendChild(viewer);
@@ -452,7 +675,7 @@
       throw new Error('The papers archive markup is incomplete.');
     }
 
-    const response = await fetch(new URL('papers.json', document.baseURI), { cache: 'no-cache' });
+    const response = await fetch('/papers.json', { cache: 'no-cache' });
     if (!response.ok) {
       throw new Error(`papers.json returned HTTP ${response.status}.`);
     }

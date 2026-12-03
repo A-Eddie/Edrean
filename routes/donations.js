@@ -6,9 +6,12 @@ import {
   ValidationError,
   checkRateLimit,
   createStkPush,
+  getPublicDonationConfig,
+  mapDarajaUserMessage,
   normalizeKenyanPhone,
   processStkCallback,
   queryStkPushStatus,
+  resolveRequestOrigin,
   verifyCallbackToken,
 } from '../utils/mpesaService.js';
 
@@ -19,6 +22,11 @@ const router = Router();
 function clientIp(req) {
   return req.ip || req.socket?.remoteAddress || 'unknown';
 }
+
+router.get('/config', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(200).json(getPublicDonationConfig(process.env));
+});
 
 router.post(
   '/stk-push',
@@ -58,10 +66,19 @@ router.post(
 
     try {
       const phoneNumber = normalizeKenyanPhone(req.body.phoneNumber);
-      const { checkoutRequestId } = await createStkPush({
-        amount: req.body.amount,
-        phoneNumber,
-      });
+      const requestOrigin = resolveRequestOrigin(
+        req.headers,
+        `${req.protocol}://${req.get('host')}${req.originalUrl}`
+      );
+      const { checkoutRequestId } = await createStkPush(
+        {
+          amount: req.body.amount,
+          phoneNumber,
+        },
+        fetch,
+        process.env,
+        { requestOrigin }
+      );
 
       return res.status(202).json({
         success: true,
@@ -72,14 +89,15 @@ router.post(
       if (error instanceof ConfigurationError) {
         console.error('[M-Pesa Config]', error.message);
         return res.status(503).json({
-          message: 'M-Pesa donations are not configured yet. Please try again later.',
+          message:
+            'M-Pesa Express is not configured on this deployment yet. Please try again later.',
         });
       }
 
       if (error instanceof DarajaError) {
         console.error('[M-Pesa Daraja]', error.code || error.status || 'rejected', error.message);
         return res.status(502).json({
-          message: 'Safaricom could not start the payment. Please try again later.',
+          message: mapDarajaUserMessage(error),
         });
       }
 
